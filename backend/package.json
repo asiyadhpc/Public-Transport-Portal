@@ -1,0 +1,13 @@
+{
+  "name": "public-transport-backend",
+  "version": "1.0.0",
+  "main": "src/functions/*.js",
+  "scripts": {
+    "start": "func start"
+  },
+  "dependencies": {
+    "@azure/functions": "^4.0.0",
+    "@azure/identity": "^4.14.1",
+    "mssql": "^12.8.4"
+  }
+}

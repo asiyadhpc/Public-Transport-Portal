@@ -1,0 +1,98 @@
+{
+  "buses": [
+    {
+      "id": "1796384912339",
+      "route": "102",
+      "from": "Kozhikode",
+      "to": "Feroke",
+      "time": "10:00",
+      "status": "Delayed"
+    },
+    {
+      "id": "1796452076111",
+      "route": "2020",
+      "from": "kochi",
+      "to": "malappuram",
+      "time": "05:48",
+      "status": "On Time"
+    },
+    {
+      "id": "1796452256968",
+      "route": "2020",
+      "from": "kochi",
+      "to": "malappuram",
+      "time": "22:22",
+      "status": "On Time"
+    },
+    {
+      "id": "1796452818494",
+      "route": "2020",
+      "from": "kochi",
+      "to": "malappuram",
+      "time": "22:02",
+      "status": "On Time"
+    },
+    {
+      "id": "1796453913937",
+      "route": "2012",
+      "from": "thrissure",
+      "to": "malappuram",
+      "time": "04:04",
+      "status": "Delayed"
+    }
+  ],
+  "alerts": [
+    {
+      "id": "1796452088847",
+      "title": "route 2020 ontime",
+      "message": "fcagh",
+      "date": "2026-12-05T06:28:08.847Z",
+      "type": "info"
+    },
+    {
+      "id": "1796452848327",
+      "title": "aaa",
+      "message": "aaa",
+      "date": "2026-12-05T06:40:48.327Z",
+      "type": "info"
+    }
+  ],
+  "complaints": [
+    {
+      "id": "1796386064012",
+      "passengerName": "Test Passenger",
+      "email": "test@example.com",
+      "category": "Bus Delay",
+      "description": "The bus arrived late.",
+      "status": "Pending",
+      "date": "2026-12-04T12:07:44.012Z"
+    },
+    {
+      "id": "1796453085255",
+      "passengerName": "asiyadh",
+      "email": "pcasiyadh@gmail.com",
+      "category": "Bus route: aaa",
+      "description": "aaaa",
+      "status": "In Progress",
+      "date": "2026-12-05T06:44:45.255Z"
+    },
+    {
+      "id": "1796454131941",
+      "passengerName": "asiyadh",
+      "email": "pcasiyadh@gmail.com",
+      "category": "Bus route: NSSC",
+      "description": "klmIOjioj",
+      "status": "Pending",
+      "date": "2026-12-05T07:02:11.941Z"
+    },
+    {
+      "id": "1796454338086",
+      "passengerName": "asiyadh",
+      "email": "pcasiyadh@gmail.com",
+      "category": "Bus route: xcnio",
+      "description": "klmSMI",
+      "status": "Pending",
+      "date": "2026-12-05T07:05:38.086Z"
+    }
+  ]
+}

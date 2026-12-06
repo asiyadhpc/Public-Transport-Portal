@@ -1,0 +1,1023 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Login - Public Transport Portal</title>
+
+<style>
+:root {
+  --bg1:#0b2a4a;
+  --bg2:#1d6fa5;
+  --card:rgba(255,255,255,.94);
+  --text:#12263a;
+  --muted:#5b6b7b;
+  --accent:#ffc300;
+  --accent2:#0b6e99;
+  --ok:#1e9e5a;
+  --bad:#d64545;
+}
+
+body.dark {
+  --bg1:#050d18;
+  --bg2:#12304d;
+  --card:rgba(18,32,48,.94);
+  --text:#eaf2fa;
+  --muted:#9db0c3;
+}
+
+* {
+  box-sizing:border-box;
+  margin:0;
+  padding:0;
+}
+
+[hidden] {
+  display:none !important;
+}
+
+body {
+  font-family:"Segoe UI",Roboto,Arial,sans-serif;
+  color:var(--text);
+  min-height:100vh;
+  background:linear-gradient(180deg,var(--bg1),var(--bg2) 60%,#f4c06a) fixed;
+  padding-bottom:170px;
+}
+
+header {
+  display:flex;
+  flex-wrap:wrap;
+  gap:14px;
+  justify-content:space-between;
+  align-items:center;
+  padding:18px 5vw;
+  color:#fff;
+}
+
+.brand {
+  display:flex;
+  align-items:center;
+  gap:12px;
+}
+
+.brand .logo {
+  font-size:2rem;
+  background:var(--accent);
+  border-radius:12px;
+  padding:6px 10px;
+}
+
+.brand h1 {
+  font-size:1.4rem;
+}
+
+.brand p {
+  font-size:.85rem;
+  opacity:.85;
+}
+
+.clock {
+  text-align:right;
+}
+
+#time {
+  font-size:1.8rem;
+  font-weight:700;
+}
+
+#date {
+  font-size:.95rem;
+}
+
+.toggle {
+  background:var(--accent);
+  border:0;
+  border-radius:20px;
+  padding:8px 14px;
+  cursor:pointer;
+  font-weight:600;
+  color:#12263a;
+}
+
+.auth-wrap {
+  display:flex;
+  justify-content:center;
+  padding:10px 5vw 20px;
+}
+
+.auth-card {
+  width:100%;
+  max-width:440px;
+  background:var(--card);
+  border-radius:20px;
+  padding:26px;
+  box-shadow:0 10px 30px rgba(0,0,0,.3);
+  border-top:6px solid var(--accent);
+}
+
+.auth-top {
+  text-align:center;
+  margin-bottom:14px;
+}
+
+.auth-top .big {
+  font-size:2.6rem;
+}
+
+.auth-top h2 {
+  font-size:1.4rem;
+  margin-top:4px;
+}
+
+.auth-top p {
+  color:var(--muted);
+  font-size:.9rem;
+  margin-top:5px;
+}
+
+.tabs {
+  display:flex;
+  background:rgba(120,140,160,.18);
+  border-radius:12px;
+  padding:4px;
+  margin-bottom:16px;
+}
+
+.tab {
+  flex:1;
+  border:0;
+  background:transparent;
+  padding:10px;
+  border-radius:9px;
+  cursor:pointer;
+  font-size:1rem;
+  font-weight:600;
+  color:var(--muted);
+}
+
+.tab.active {
+  background:var(--accent2);
+  color:#fff;
+}
+
+.field {
+  margin-bottom:12px;
+}
+
+.field label {
+  display:block;
+  margin-bottom:4px;
+  font-size:.9rem;
+  color:var(--muted);
+}
+
+input[type=text],
+input[type=email],
+input[type=password] {
+  width:100%;
+  padding:11px;
+  border-radius:10px;
+  border:1px solid #b9c7d4;
+  font-size:1rem;
+  background:#fff;
+  color:#12263a;
+  font-family:inherit;
+}
+
+input:focus {
+  outline:3px solid rgba(11,110,153,.35);
+  border-color:var(--accent2);
+}
+
+.pw-row {
+  position:relative;
+}
+
+.pw-row input {
+  padding-right:48px;
+}
+
+.eye {
+  position:absolute;
+  right:6px;
+  top:50%;
+  transform:translateY(-50%);
+  background:none;
+  border:0;
+  cursor:pointer;
+  font-size:1.2rem;
+  padding:6px;
+}
+
+.meter {
+  height:6px;
+  background:rgba(120,140,160,.25);
+  border-radius:6px;
+  margin-top:6px;
+  overflow:hidden;
+}
+
+.meter span {
+  display:block;
+  height:100%;
+  width:0;
+  transition:width .25s,background .25s;
+}
+
+.meter-txt {
+  font-size:.78rem;
+  color:var(--muted);
+  margin-top:3px;
+}
+
+.row {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin-bottom:14px;
+  font-size:.9rem;
+  color:var(--muted);
+}
+
+.row label {
+  display:flex;
+  gap:6px;
+  align-items:center;
+  cursor:pointer;
+}
+
+button.primary {
+  width:100%;
+  background:var(--accent2);
+  color:#fff;
+  border:0;
+  border-radius:10px;
+  padding:12px;
+  font-size:1.05rem;
+  font-weight:600;
+  cursor:pointer;
+}
+
+button.primary:hover {
+  filter:brightness(1.15);
+}
+
+.msg {
+  margin-top:12px;
+  padding:10px;
+  border-radius:10px;
+  font-size:.92rem;
+}
+
+.msg.err {
+  background:rgba(214,69,69,.15);
+  color:var(--bad);
+}
+
+.msg.ok {
+  background:rgba(30,158,90,.15);
+  color:var(--ok);
+}
+
+body.dark .msg.err {
+  color:#ff8a8a;
+}
+
+body.dark .msg.ok {
+  color:#6fe0a2;
+}
+
+.switch {
+  text-align:center;
+  margin-top:14px;
+  font-size:.9rem;
+  color:var(--muted);
+}
+
+.switch a {
+  color:var(--accent2);
+  font-weight:600;
+  cursor:pointer;
+  text-decoration:underline;
+}
+
+.note {
+  font-size:.76rem;
+  color:var(--muted);
+  text-align:center;
+  margin-top:12px;
+  line-height:1.5;
+}
+
+.scene {
+  position:fixed;
+  left:0;
+  right:0;
+  bottom:0;
+  height:170px;
+  pointer-events:none;
+  z-index:-1;
+}
+
+.scene svg.city {
+  position:absolute;
+  bottom:28px;
+  width:100%;
+  height:120px;
+}
+
+.road {
+  position:absolute;
+  bottom:0;
+  width:100%;
+  height:38px;
+  background:#2b2f36;
+  border-top:4px solid #555;
+}
+
+.road::after {
+  content:"";
+  position:absolute;
+  top:15px;
+  left:0;
+  right:0;
+  height:4px;
+  background:repeating-linear-gradient(90deg,#fff 0 40px,transparent 40px 80px);
+  animation:lane 2s linear infinite;
+}
+
+@keyframes lane {
+  to { background-position:-80px 0; }
+}
+
+.bus {
+  position:absolute;
+  bottom:12px;
+  left:-160px;
+  font-size:0;
+  animation:drive 18s linear infinite;
+}
+
+@keyframes drive {
+  to { left:105vw; }
+}
+
+footer {
+  text-align:center;
+  color:#fff;
+  padding:10px;
+  font-size:.85rem;
+}
+
+@media(max-width:600px) {
+  header {
+    justify-content:center;
+    text-align:center;
+  }
+
+  .clock {
+    text-align:center;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="brand">
+    <div class="logo">🚌</div>
+    <div>
+      <h1>Public Transport Portal</h1>
+      <p>Kozhikode • Bus schedules, alerts &amp; complaints</p>
+    </div>
+  </div>
+
+  <div class="clock">
+    <div id="time">--:--:--</div>
+    <div id="date">Loading date...</div>
+  </div>
+
+  <button class="toggle" id="themeBtn" type="button">
+    🌙 Dark mode
+  </button>
+</header>
+
+<div class="auth-wrap">
+  <div class="auth-card">
+
+    <div class="auth-top">
+      <div class="big">🎫</div>
+      <h2 id="title">Welcome back!</h2>
+      <p id="subtitle">
+        Login to view bus timings and submit complaints
+      </p>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" id="tabLogin" type="button">
+        Login
+      </button>
+
+      <button class="tab" id="tabSignup" type="button">
+        Create account
+      </button>
+    </div>
+
+    <!-- LOGIN FORM -->
+
+    <form id="loginForm" autocomplete="on">
+
+      <div class="field">
+        <label for="lEmail">Email</label>
+        <input
+          type="email"
+          id="lEmail"
+          placeholder="you@example.com"
+          required
+          autocomplete="email"
+        >
+      </div>
+
+      <div class="field">
+        <label for="lPass">Password</label>
+
+        <div class="pw-row">
+          <input
+            type="password"
+            id="lPass"
+            placeholder="Enter your password"
+            required
+            autocomplete="current-password"
+          >
+
+          <button
+            class="eye"
+            type="button"
+            data-target="lPass"
+            aria-label="Show password"
+          >👁️</button>
+        </div>
+      </div>
+
+      <div class="row">
+        <label>
+          <input type="checkbox" id="remember">
+          Remember me
+        </label>
+      </div>
+
+      <button class="primary" type="submit">
+        🚌 Login
+      </button>
+
+    </form>
+
+    <!-- CREATE ACCOUNT FORM -->
+
+    <form id="signupForm" autocomplete="on" hidden>
+
+      <div class="field">
+        <label for="sName">Full name</label>
+        <input
+          type="text"
+          id="sName"
+          placeholder="Your name"
+          required
+          maxlength="60"
+          autocomplete="name"
+        >
+      </div>
+
+      <div class="field">
+        <label for="sEmail">Email</label>
+        <input
+          type="email"
+          id="sEmail"
+          placeholder="you@example.com"
+          required
+          autocomplete="email"
+        >
+      </div>
+
+      <div class="field">
+        <label for="sPass">Password</label>
+
+        <div class="pw-row">
+          <input
+            type="password"
+            id="sPass"
+            placeholder="At least 8 characters"
+            required
+            minlength="8"
+            autocomplete="new-password"
+          >
+
+          <button
+            class="eye"
+            type="button"
+            data-target="sPass"
+            aria-label="Show password"
+          >👁️</button>
+        </div>
+
+        <div class="meter">
+          <span id="meterBar"></span>
+        </div>
+
+        <div class="meter-txt" id="meterTxt">
+          Password strength
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="sPass2">Confirm password</label>
+
+        <div class="pw-row">
+          <input
+            type="password"
+            id="sPass2"
+            placeholder="Re-enter password"
+            required
+            autocomplete="new-password"
+          >
+
+          <button
+            class="eye"
+            type="button"
+            data-target="sPass2"
+            aria-label="Show password"
+          >👁️</button>
+        </div>
+      </div>
+
+      <button class="primary" type="submit">
+        ✅ Create account
+      </button>
+
+    </form>
+
+    <div class="msg" id="msg" hidden></div>
+
+    <div class="switch" id="switchTxt">
+      New here? <a id="goSignup">Create an account</a>
+    </div>
+
+    <p class="note">
+      Student demonstration login. Accounts are stored in this browser,
+      not in Azure. Do not use real or reused passwords.
+    </p>
+
+  </div>
+</div>
+
+<!-- BACKGROUND SCENERY -->
+
+<div class="scene">
+
+  <svg class="city" viewBox="0 0 1200 120" preserveAspectRatio="none">
+
+    <g fill="#0a1f33" opacity=".85">
+      <rect x="0" y="50" width="70" height="70"/>
+      <rect x="80" y="20" width="60" height="100"/>
+      <rect x="150" y="60" width="90" height="60"/>
+      <rect x="250" y="30" width="55" height="90"/>
+      <rect x="320" y="70" width="100" height="50"/>
+      <rect x="430" y="10" width="60" height="110"/>
+      <rect x="500" y="50" width="80" height="70"/>
+      <rect x="590" y="25" width="70" height="95"/>
+      <rect x="670" y="65" width="90" height="55"/>
+      <rect x="770" y="35" width="60" height="85"/>
+      <rect x="840" y="55" width="100" height="65"/>
+      <rect x="950" y="15" width="60" height="105"/>
+      <rect x="1020" y="60" width="80" height="60"/>
+      <rect x="1110" y="40" width="90" height="80"/>
+    </g>
+
+    <g fill="#ffd54f" opacity=".8">
+      <rect x="95" y="35" width="8" height="8"/>
+      <rect x="115" y="55" width="8" height="8"/>
+      <rect x="445" y="30" width="8" height="8"/>
+      <rect x="465" y="60" width="8" height="8"/>
+      <rect x="605" y="45" width="8" height="8"/>
+      <rect x="965" y="35" width="8" height="8"/>
+      <rect x="985" y="70" width="8" height="8"/>
+      <rect x="265" y="50" width="8" height="8"/>
+    </g>
+
+  </svg>
+
+  <div class="road"></div>
+
+  <div class="bus">
+    <svg width="150" height="62" viewBox="0 0 150 62">
+      <rect x="2" y="6" width="138" height="42" rx="10" fill="#ffc300"/>
+      <rect x="2" y="30" width="138" height="6" fill="#d89b00"/>
+
+      <g fill="#bfe3f5">
+        <rect x="12" y="14" width="22" height="16" rx="3"/>
+        <rect x="40" y="14" width="22" height="16" rx="3"/>
+        <rect x="68" y="14" width="22" height="16" rx="3"/>
+        <rect x="96" y="14" width="22" height="16" rx="3"/>
+      </g>
+
+      <rect x="122" y="14" width="16" height="26" rx="3" fill="#8fd0ee"/>
+      <circle cx="35" cy="50" r="9" fill="#222"/>
+      <circle cx="35" cy="50" r="4" fill="#aaa"/>
+      <circle cx="108" cy="50" r="9" fill="#222"/>
+      <circle cx="108" cy="50" r="4" fill="#aaa"/>
+      <rect x="132" y="38" width="8" height="5" fill="#fff"/>
+    </svg>
+  </div>
+
+</div>
+
+<footer>
+  © Public Transport Information Portal • Student Azure Project
+</footer>
+
+<script>
+
+const $ = id => document.getElementById(id);
+
+/* CLOCK AND DATE */
+
+function tick() {
+  const now = new Date();
+
+  $("time").textContent =
+    now.toLocaleTimeString("en-IN");
+
+  $("date").textContent =
+    now.toLocaleDateString("en-IN", {
+      weekday:"long",
+      day:"numeric",
+      month:"long",
+      year:"numeric"
+    });
+}
+
+tick();
+setInterval(tick, 1000);
+
+
+/* DARK MODE */
+
+$("themeBtn").onclick = () => {
+
+  document.body.classList.toggle("dark");
+
+  $("themeBtn").textContent =
+    document.body.classList.contains("dark")
+      ? "☀️ Light mode"
+      : "🌙 Dark mode";
+
+};
+
+
+/* STORAGE HELPERS */
+
+function getUsers() {
+  try {
+    return JSON.parse(
+      localStorage.getItem("tp_users") || "[]"
+    );
+  } catch(error) {
+    return [];
+  }
+}
+
+function saveUsers(users) {
+  try {
+    localStorage.setItem(
+      "tp_users",
+      JSON.stringify(users)
+    );
+
+    return true;
+
+  } catch(error) {
+    return false;
+  }
+}
+
+
+/* PASSWORD HASHING - DEMO ONLY */
+
+async function hashPw(password, salt) {
+
+  const text = salt + ":" + password;
+
+  const buffer = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(text)
+  );
+
+  return Array.from(new Uint8Array(buffer))
+    .map(byte => byte.toString(16).padStart(2, "0"))
+    .join("");
+
+}
+
+function makeSalt() {
+
+  const array = new Uint8Array(16);
+
+  crypto.getRandomValues(array);
+
+  return Array.from(array)
+    .map(byte => byte.toString(16).padStart(2, "0"))
+    .join("");
+
+}
+
+
+/* MESSAGES */
+
+function show(message, type) {
+
+  const box = $("msg");
+
+  box.hidden = false;
+  box.className = "msg " + type;
+  box.textContent = message;
+
+}
+
+function clearMsg() {
+  $("msg").hidden = true;
+}
+
+
+/* LOGIN AND SIGNUP TABS */
+
+function mode(selected) {
+
+  const login = selected === "login";
+
+  $("loginForm").hidden = !login;
+  $("signupForm").hidden = login;
+
+  $("tabLogin").classList.toggle("active", login);
+  $("tabSignup").classList.toggle("active", !login);
+
+  $("title").textContent =
+    login ? "Welcome back!" : "Create your account";
+
+  $("subtitle").textContent =
+    login
+      ? "Login to view bus timings and submit complaints"
+      : "Join to track buses and submit complaints";
+
+  $("switchTxt").innerHTML = login
+    ? 'New here? <a id="goSwitch">Create an account</a>'
+    : 'Already have an account? <a id="goSwitch">Login</a>';
+
+  $("goSwitch").onclick = () => {
+    mode(login ? "signup" : "login");
+  };
+
+  clearMsg();
+
+}
+
+$("tabLogin").onclick = () => mode("login");
+$("tabSignup").onclick = () => mode("signup");
+
+mode("login");
+
+
+/* SHOW AND HIDE PASSWORD */
+
+document.querySelectorAll(".eye").forEach(button => {
+
+  button.onclick = () => {
+
+    const input = $(button.dataset.target);
+
+    input.type =
+      input.type === "password" ? "text" : "password";
+
+    button.textContent =
+      input.type === "password" ? "👁️" : "🙈";
+
+  };
+
+});
+
+
+/* PASSWORD STRENGTH */
+
+$("sPass").addEventListener("input", () => {
+
+  const password = $("sPass").value;
+
+  let strength = 0;
+
+  if (password.length >= 8) strength++;
+  if (/[A-Z]/.test(password) && /[a-z]/.test(password)) strength++;
+  if (/\d/.test(password)) strength++;
+  if (/[^A-Za-z0-9]/.test(password)) strength++;
+
+  const levels = [
+    ["0%", "transparent", "Password strength"],
+    ["25%", "#d64545", "Weak"],
+    ["50%", "#e6a100", "Fair"],
+    ["75%", "#7cb342", "Good"],
+    ["100%", "#1e9e5a", "Strong"]
+  ];
+
+  const [width, color, label] =
+    password ? levels[strength] : levels[0];
+
+  $("meterBar").style.width = width;
+  $("meterBar").style.background = color;
+  $("meterTxt").textContent = label;
+
+});
+
+
+/* CREATE ACCOUNT */
+
+$("signupForm").onsubmit = async event => {
+
+  event.preventDefault();
+
+  clearMsg();
+
+  const name = $("sName").value.trim();
+
+  const email =
+    $("sEmail").value.trim().toLowerCase();
+
+  const password = $("sPass").value;
+  const confirmPassword = $("sPass2").value;
+
+  if (password.length < 8) {
+    return show(
+      "Password must be at least 8 characters.",
+      "err"
+    );
+  }
+
+  if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+    return show(
+      "Use both letters and numbers in your password.",
+      "err"
+    );
+  }
+
+  if (password !== confirmPassword) {
+    return show(
+      "Passwords do not match.",
+      "err"
+    );
+  }
+
+  const users = getUsers();
+
+  if (users.some(user => user.email === email)) {
+    return show(
+      "An account with this email already exists. Please login.",
+      "err"
+    );
+  }
+
+  try {
+
+    const salt = makeSalt();
+
+    const hash = await hashPw(password, salt);
+
+    users.push({
+      name,
+      email,
+      salt,
+      hash,
+      created: new Date().toISOString()
+    });
+
+    if (!saveUsers(users)) {
+      return show(
+        "Could not save the account. Check browser storage.",
+        "err"
+      );
+    }
+
+    event.target.reset();
+
+    $("meterBar").style.width = "0%";
+    $("meterTxt").textContent = "Password strength";
+
+    mode("login");
+
+    $("lEmail").value = email;
+
+    show(
+      "Account created successfully! Please login.",
+      "ok"
+    );
+
+  } catch(error) {
+
+    show(
+      "Account creation failed. Please try again.",
+      "err"
+    );
+
+  }
+
+};
+
+
+/* LOGIN */
+
+$("loginForm").onsubmit = async event => {
+
+  event.preventDefault();
+
+  clearMsg();
+
+  const email =
+    $("lEmail").value.trim().toLowerCase();
+
+  const password = $("lPass").value;
+
+  const user = getUsers().find(
+    account => account.email === email
+  );
+
+  if (!user) {
+    return show(
+      "Incorrect email or password.",
+      "err"
+    );
+  }
+
+  try {
+
+    const enteredHash =
+      await hashPw(password, user.salt);
+
+    if (enteredHash !== user.hash) {
+      return show(
+        "Incorrect email or password.",
+        "err"
+      );
+    }
+
+    const session = JSON.stringify({
+      name: user.name,
+      email: user.email
+    });
+
+    sessionStorage.removeItem("tp_session");
+    localStorage.removeItem("tp_session");
+
+    const storage = $("remember").checked
+      ? localStorage
+      : sessionStorage;
+
+    storage.setItem("tp_session", session);
+
+    show(
+      "Login successful! Opening dashboard...",
+      "ok"
+    );
+
+    setTimeout(() => {
+      window.location.href = "index.html";
+    }, 700);
+
+  } catch(error) {
+
+    show(
+      "Login failed. Please try again.",
+      "err"
+    );
+
+  }
+
+};
+
+
+/* ALREADY LOGGED IN */
+
+try {
+
+  if (
+    sessionStorage.getItem("tp_session") ||
+    localStorage.getItem("tp_session")
+  ) {
+    window.location.replace("index.html");
+  }
+
+} catch(error) {
+  console.error(error);
+}
+
+</script>
+
+</body>
+</html>

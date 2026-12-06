@@ -1,0 +1,15 @@
+# Private Azure settings
+local.settings.json
+
+# Dependencies
+node_modules/
+
+# Azurite local storage
+__blobstorage__/
+__queuestorage__/
+AzuriteConfig
+__azurite_db_blob__.json
+__azurite_db_blob_extent__.json
+__azurite_db_queue__.json
+__azurite_db_queue_extent__.json
+__azurite_db_table__.json

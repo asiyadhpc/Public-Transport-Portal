@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Public Transport Information Portal for sample bus schedules, service alerts and passenger complaints in Kozhikode.">
+  <title>Public Transport Information Portal</title>
+
+  <!-- Login check -->
+  <script>
+    (function () {
+      try {
+        var s = sessionStorage.getItem("tp_session") || localStorage.getItem("tp_session");
+        if (!s) { location.replace("login.html"); return; }
+        window.currentUser = JSON.parse(s);
+        if (!window.currentUser || !window.currentUser.email) throw new Error("Invalid session");
+      } catch (e) {
+        try { sessionStorage.removeItem("tp_session"); localStorage.removeItem("tp_session"); } catch (x) {}
+        location.replace("login.html");
+      }
+    })();
+  </script>
+
+  <link rel="stylesheet" href="style.css">
+
+  <!-- Azure Maps Web SDK -->
+  <link rel="stylesheet" href="https://atlas.microsoft.com/sdk/javascript/mapcontrol/3/atlas.min.css">
+  <script src="https://atlas.microsoft.com/sdk/javascript/mapcontrol/3/atlas.min.js"></script>
+
+  <style>
+    html{scroll-behavior:smooth}
+    .welcome{display:flex;align-items:center;gap:16px;flex-wrap:wrap;max-width:1200px;margin:0 auto 18px;padding:18px 22px;
+      background:linear-gradient(120deg,rgba(255,195,0,.95),rgba(255,224,130,.95));color:#3b2d00;border-radius:20px;box-shadow:0 8px 22px rgba(0,0,0,.25)}
+    .avatar{width:56px;height:56px;border-radius:50%;background:#0b6e99;color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.6rem;font-weight:800;flex:none;border:3px solid #fff}
+    .welcome h2{font-size:1.3rem}.welcome p{font-size:.92rem;opacity:.85}
+
+    .quick{max-width:1200px;margin:0 auto 18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+    .qbtn{border:0;cursor:pointer;padding:14px 8px;border-radius:16px;background:var(--card,#fff);color:var(--text,#12263a);box-shadow:0 6px 16px rgba(0,0,0,.2);font-size:.92rem;font-weight:600;transition:transform .2s}
+    .qbtn span{display:block;font-size:1.7rem;margin-bottom:4px}
+    .qbtn:hover{transform:translateY(-4px)}
+    .qbtn:focus-visible{outline:3px solid #ffc300}
+
+    .extra-grid{max-width:1200px;margin:0 auto 18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px}
+    .xcard{background:var(--card,#fff);color:var(--text,#12263a);border-radius:16px;padding:18px;box-shadow:0 6px 18px rgba(0,0,0,.2)}
+    .xcard h3{font-size:1.05rem;margin-bottom:10px}
+    .xcard.wide{grid-column:1/-1}
+    .xnote{font-size:.78rem;color:var(--muted,#5b6b7b);margin-top:8px}
+    .empty{color:var(--muted,#5b6b7b);font-size:.88rem}
+    .btn{border:0;cursor:pointer;background:#0b6e99;color:#fff;border-radius:10px;padding:9px 14px;font-weight:600;font-size:.9rem}
+    .btn:hover{filter:brightness(1.15)}
+    .btn.alt{background:#ffc300;color:#12263a}
+
+    /* Map */
+    .map-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px}
+    .map-head h3{margin:0}
+    .stop-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+    .stop-chips button{border:0;cursor:pointer;background:#e6f1f8;color:#0b4b6b;border-radius:20px;padding:6px 13px;font-size:.85rem;font-weight:600}
+    .stop-chips button:hover,.stop-chips button.on{background:#ffc300;color:#12263a}
+    #map{height:380px;border-radius:14px;overflow:hidden;background:linear-gradient(135deg,#bfe3f5,#e6f1f8);border:3px solid #ffc300;position:relative}
+    .map-msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;color:#0b4b6b;font-weight:600;line-height:1.5}
+    .map-info{margin-top:10px;padding:12px;border-radius:12px;background:rgba(11,110,153,.10);border-left:5px solid #ffc300;display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+    .map-info[hidden],#mapFind[hidden]{display:none}
+    .pin{font-size:1.5rem;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5));cursor:pointer}
+    .pop{padding:8px 12px;font-size:.9rem;color:#12263a}
+
+    /* Departures */
+    .board{display:grid;gap:8px}
+    .dep{display:grid;grid-template-columns:auto 1fr auto auto;gap:12px;align-items:center;padding:10px 14px;border-radius:12px;background:rgba(11,110,153,.10);border-left:5px solid #ffc300}
+    .dep .rt{font-weight:800;font-size:1.1rem;color:#0b6e99}
+    body.dark .dep .rt{color:#7cc8ee}
+    .dep .dest small{display:block;color:var(--muted,#5b6b7b)}
+    .dep .eta{background:#0b6e99;color:#fff;padding:5px 12px;border-radius:20px;font-weight:700;font-size:.85rem;white-space:nowrap}
+    .dep .eta.soon{background:#d64545}.dep .eta.late{background:#e6a100}
+    .dep button{border:0;cursor:pointer;background:#ffc300;color:#12263a;border-radius:50%;width:36px;height:36px}
+    .dep button.set{background:#1e9e5a;color:#fff}
+
+    /* Chips */
+    .chip-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+    .pill{display:inline-flex;align-items:center;background:#e6f1f8;color:#0b4b6b;border-radius:20px;padding:2px 4px 2px 12px;font-size:.85rem}
+    .pill button,.chip-list .plain{border:0;cursor:pointer;background:none;color:inherit;font-size:.85rem;padding:5px}
+    .chip-list .plain{background:#e6f1f8;color:#0b4b6b;border-radius:20px;padding:6px 12px}
+    .pill:hover,.chip-list .plain:hover{background:#ffc300;color:#12263a}
+
+    /* Fare */
+    .fare-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .fare-grid select,.fare-grid input{width:100%;padding:9px;border-radius:10px;border:1px solid #b9c7d4;background:#fff;color:#12263a;font-family:inherit}
+    .fare-out{margin-top:10px;padding:12px;border-radius:12px;text-align:center;background:linear-gradient(90deg,#fff3c4,#ffe082);color:#4a3900;font-weight:700}
+    .fare-out b{font-size:1.6rem;display:block}
+
+    .sos{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .sos a{text-decoration:none;text-align:center;padding:10px 6px;border-radius:12px;background:rgba(214,69,69,.12);color:inherit;font-size:.85rem;font-weight:600;border:1px solid rgba(214,69,69,.35)}
+    .sos a b{display:block;font-size:1.2rem;color:#d64545}
+
+    /* My complaints */
+    .mine-title{font-size:.95rem;font-weight:700;margin:4px 0 8px}
+    .mine{display:grid;gap:8px;margin-bottom:14px;max-height:240px;overflow-y:auto}
+    .mine-item{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;background:rgba(11,110,153,.10);border-left:5px solid #ffc300}
+    .mine-item b{display:block;color:#0b6e99;overflow-wrap:anywhere}
+    body.dark .mine-item b{color:#7cc8ee}
+    .mine-item small{color:var(--muted,#5b6b7b)}
+
+    .counter{font-size:.78rem;color:var(--muted,#5b6b7b);text-align:right;margin-top:2px}
+    #toTop{position:fixed;right:18px;bottom:190px;width:46px;height:46px;border:0;border-radius:50%;background:#0b6e99;color:#fff;font-size:1.3rem;cursor:pointer;box-shadow:0 6px 16px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .3s;z-index:20}
+    #toTop.show{opacity:1;pointer-events:auto}
+    #toast{position:fixed;left:50%;top:18px;transform:translate(-50%,-120px);background:#1e9e5a;color:#fff;padding:12px 22px;border-radius:30px;box-shadow:0 8px 20px rgba(0,0,0,.35);z-index:50;transition:transform .5s;max-width:90vw;text-align:center}
+    #toast.show{transform:translate(-50%,0)}
+    .reveal{opacity:0;transform:translateY(24px);transition:opacity .6s,transform .6s}
+    .reveal.in{opacity:1;transform:none}
+    @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.reveal{opacity:1;transform:none;transition:none}}
+    @media(max-width:600px){#map{height:300px}.dep{grid-template-columns:auto 1fr auto}.dep button{grid-column:3;grid-row:1}.dep .eta{grid-column:1/-1}}
+  </style>
+
+  <script src="script.js" defer></script>
+</head>
+
+<body>
+
+  <header>
+    <div class="brand">
+      <div class="logo" aria-hidden="true">🚌</div>
+      <div><h1>Public Transport Portal</h1><p>Kozhikode • Bus schedules, alerts &amp; complaints</p></div>
+    </div>
+    <div class="clock" aria-live="off">
+      <div id="time">--:--:--</div>
+      <div id="date">Loading date...</div>
+    </div>
+    <button class="toggle" id="themeBtn" type="button">🌙 Dark mode</button>
+    <button class="toggle" id="logoutBtn" type="button">🚪 Logout</button>
+  </header>
+
+  <div class="greet" id="greet">Welcome to Public Transport Portal!</div>
+
+  <main>
+
+    <!-- 1. WELCOME -->
+    <section class="welcome reveal" aria-label="Welcome">
+      <div class="avatar" id="avatar" aria-hidden="true">U</div>
+      <div><h2 id="wName">Welcome!</h2><p>Check timings, see stops on the map, read alerts and share feedback in one place.</p></div>
+    </section>
+
+    <!-- 2. QUICK ACTIONS -->
+    <nav class="quick reveal" aria-label="Quick actions">
+      <button class="qbtn" type="button" data-target="searchBtn"><span>🔎</span>Find a bus</button>
+      <button class="qbtn" type="button" data-target="map"><span>🗺️</span>Map</button>
+      <button class="qbtn" type="button" data-target="alerts"><span>📢</span>Alerts</button>
+      <button class="qbtn" type="button" data-target="complaintForm"><span>📝</span>Complaint</button>
+      <button class="qbtn" type="button" data-target="trackId"><span>📍</span>Track</button>
+    </nav>
+
+    <!-- 3. STATS -->
+    <section class="stats reveal" aria-label="Portal summary">
+      <div class="stat"><div class="icon" aria-hidden="true">🕒</div><div class="num" id="sSched">0</div><div class="lbl">Bus schedules</div></div>
+      <div class="stat"><div class="icon" aria-hidden="true">🛣️</div><div class="num" id="sRoutes">0</div><div class="lbl">Route numbers</div></div>
+      <div class="stat"><div class="icon" aria-hidden="true">⚠️</div><div class="num" id="sAlerts">0</div><div class="lbl">Service alerts</div></div>
+      <div class="stat"><div class="icon" aria-hidden="true">📝</div><div class="num" id="sComp">0</div><div class="lbl">Complaints</div></div>
+    </section>
+
+    <!-- 4. FIND A BUS + ALERTS -->
+    <div class="grid2 reveal">
+      <section class="card">
+        <h2>🔎 Find a bus</h2>
+        <div class="search">
+          <label class="sr-only" for="from">From</label>
+          <select id="from"><option value="">From (any)</option></select>
+          <label class="sr-only" for="to">To</label>
+          <select id="to"><option value="">To (any)</option></select>
+          <label class="sr-only" for="after">Departure after</label>
+          <input type="time" id="after" title="Show buses after this time">
+          <button class="primary" id="searchBtn" type="button">Search</button>
+        </div>
+        <div class="chips" id="chips" aria-label="Popular routes"></div>
+        <div class="next" id="nextBus" aria-live="polite">Select a route to see the next bus.</div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th scope="col">Route</th><th scope="col">From</th><th scope="col">To</th><th scope="col">Departs</th><th scope="col">Status</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <p class="note">Demonstration schedule only — this is not live transport information.</p>
+      </section>
+
+      <section class="card">
+        <h2>📢 Latest service alerts</h2>
+        <div id="alerts"></div>
+      </section>
+    </div>
+
+    <!-- 5. AZURE MAP -->
+    <section class="extra-grid reveal" aria-label="Map">
+      <div class="xcard wide">
+        <div class="map-head">
+          <h3>🗺️ Bus stops &amp; route map <small style="font-weight:400;opacity:.7">(Azure Maps)</small></h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn" type="button" id="locBtn">📍 Find nearest stop</button>
+            <button class="btn alt" type="button" id="styleBtn">🛰️ Satellite</button>
+          </div>
+        </div>
+        <div class="stop-chips" id="stopChips"></div>
+        <div id="map" role="application" aria-label="Map of bus stops"></div>
+        <div class="map-info" id="mapInfo">
+          <span id="mapInfoTxt">Tap a stop to see details, or search a route to see it drawn on the map.</span>
+          <button class="btn" type="button" id="mapFind" hidden>🔎 Find buses to this stop</button>
+        </div>
+        <p class="xnote">Stop positions are approximate sample locations, not official bus stop coordinates.</p>
+      </div>
+    </section>
+
+    <!-- 6. NEXT DEPARTURES -->
+    <section class="extra-grid reveal" aria-label="Next departures">
+      <div class="xcard wide">
+        <h3>🚏 Next departures</h3>
+        <div class="board" id="board" aria-live="polite"></div>
+        <p class="xnote">Shows the next buses from your current search. Reminders work while this page stays open.</p>
+      </div>
+    </section>
+
+    <!-- 7. COMPLAINTS + TRACKING -->
+    <div class="grid2 reveal">
+      <section class="card">
+        <h2>📝 Submit a complaint</h2>
+        <form id="complaintForm">
+          <label for="cName">Your name</label>
+          <input id="cName" name="name" autocomplete="name" required maxlength="60">
+          <label for="cRoute">Route number</label>
+          <input id="cRoute" name="route" placeholder="e.g. 101" required maxlength="10">
+          <label for="cText">Complaint</label>
+          <textarea id="cText" name="complaint" rows="3" required maxlength="400"></textarea>
+          <div class="counter" id="cCount">0 / 400</div>
+          <button class="primary" type="submit">Submit complaint</button>
+        </form>
+        <div class="result" id="cResult" role="status" hidden></div>
+      </section>
+
+      <section class="card">
+        <h2>📍 Track complaint</h2>
+        <div class="mine-title">📂 My complaints</div>
+        <div class="mine" id="myComplaints"></div>
+        <label for="trackId">Enter complaint ID</label>
+        <input id="trackId" placeholder="CMP-1001" autocomplete="off">
+        <button class="primary track-button" id="trackBtn" type="button">Check status</button>
+        <div class="result" id="trackResult" role="status" hidden></div>
+        <p class="note">You can track only the complaints you submitted from your own account.</p>
+      </section>
+    </div>
+
+    <!-- 8. PERSONAL TOOLS -->
+    <section class="extra-grid reveal" aria-label="Extras">
+      <div class="xcard">
+        <h3>⭐ Favourite routes</h3>
+        <button class="btn" type="button" id="favAdd">➕ Save current From / To</button>
+        <div class="chip-list" id="favList"></div>
+      </div>
+
+      <div class="xcard">
+        <h3>🕘 Recent searches</h3>
+        <div class="chip-list" id="recentList"></div>
+      </div>
+
+      <div class="xcard">
+        <h3>💰 Fare calculator</h3>
+        <div class="fare-grid">
+          <select id="fareFrom" aria-label="From"></select>
+          <select id="fareTo" aria-label="To"></select>
+          <select id="fareType" aria-label="Passenger type">
+            <option value="1">Regular</option>
+            <option value="0.5">Student (50% off)</option>
+            <option value="0.75">Senior (25% off)</option>
+          </select>
+          <input type="number" id="farePax" min="1" max="10" value="1" aria-label="Passengers">
+        </div>
+        <button class="btn" style="width:100%;margin-top:10px" type="button" id="fareBtn">Calculate fare</button>
+        <div class="fare-out" id="fareOut" hidden></div>
+        <p class="xnote">Sample estimate only, not the official fare.</p>
+      </div>
+
+      <div class="xcard">
+        <h3>🚨 Emergency contacts</h3>
+        <div class="sos">
+          <a href="tel:112"><b>112</b>Emergency</a>
+          <a href="tel:100"><b>100</b>Police</a>
+          <a href="tel:108"><b>108</b>Ambulance</a>
+          <a href="tel:1091"><b>1091</b>Women helpline</a>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- BACKGROUND SCENERY -->
+  <div class="scene" aria-hidden="true">
+    <svg class="city" viewBox="0 0 1200 120" preserveAspectRatio="none">
+      <g fill="#0a1f33" opacity=".85">
+        <rect x="0" y="50" width="70" height="70"/><rect x="80" y="20" width="60" height="100"/>
+        <rect x="150" y="60" width="90" height="60"/><rect x="250" y="30" width="55" height="90"/>
+        <rect x="320" y="70" width="100" height="50"/><rect x="430" y="10" width="60" height="110"/>
+        <rect x="500" y="50" width="80" height="70"/><rect x="590" y="25" width="70" height="95"/>
+        <rect x="670" y="65" width="90" height="55"/><rect x="770" y="35" width="60" height="85"/>
+        <rect x="840" y="55" width="100" height="65"/><rect x="950" y="15" width="60" height="105"/>
+        <rect x="1020" y="60" width="80" height="60"/><rect x="1110" y="40" width="90" height="80"/>
+      </g>
+      <g fill="#ffd54f" opacity=".8">
+        <rect x="95" y="35" width="8" height="8"/><rect x="115" y="55" width="8" height="8"/>
+        <rect x="445" y="30" width="8" height="8"/><rect x="465" y="60" width="8" height="8"/>
+        <rect x="605" y="45" width="8" height="8"/><rect x="965" y="35" width="8" height="8"/>
+        <rect x="985" y="70" width="8" height="8"/><rect x="265" y="50" width="8" height="8"/>
+      </g>
+    </svg>
+    <div class="road"></div>
+    <div class="bus">
+      <svg width="150" height="62" viewBox="0 0 150 62">
+        <rect x="2" y="6" width="138" height="42" rx="10" fill="#ffc300"/>
+        <rect x="2" y="30" width="138" height="6" fill="#d89b00"/>
+        <g fill="#bfe3f5"><rect x="12" y="14" width="22" height="16" rx="3"/><rect x="40" y="14" width="22" height="16" rx="3"/><rect x="68" y="14" width="22" height="16" rx="3"/><rect x="96" y="14" width="22" height="16" rx="3"/></g>
+        <rect x="122" y="14" width="16" height="26" rx="3" fill="#8fd0ee"/>
+        <circle cx="35" cy="50" r="9" fill="#222"/><circle cx="35" cy="50" r="4" fill="#aaa"/>
+        <circle cx="108" cy="50" r="9" fill="#222"/><circle cx="108" cy="50" r="4" fill="#aaa"/>
+        <rect x="132" y="38" width="8" height="5" fill="#fff"/>
+      </svg>
+    </div>
+  </div>
+
+  <footer>© Public Transport Information Portal • Student Azure Project</footer>
+
+  <button id="toTop" type="button" aria-label="Back to top">⬆</button>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <!-- User name + logout -->
+  <script>
+  (function () {
+    var u = window.currentUser;
+    if (u) {
+      document.getElementById("greet").textContent = "Welcome, " + u.name + "! Where are you travelling today?";
+      document.getElementById("cName").value = u.name;
+    }
+    document.getElementById("logoutBtn").addEventListener("click", function () {
+      try { sessionStorage.removeItem("tp_session"); localStorage.removeItem("tp_session"); } catch (e) {}
+      location.replace("login.html");
+    });
+  })();
+  </script>
+
+  <!-- Dashboard extras (front-end only) -->
+  <script>
+  (function () {
+    var $ = function (id) { return document.getElementById(id); };
+    var user = window.currentUser || {name: "Traveller", email: "guest"};
+    function load(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+    function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+    function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+    function toast(m) { var el = $("toast"); el.textContent = m; el.classList.add("show"); setTimeout(function () { el.classList.remove("show"); }, 3200); }
+
+    /* Welcome */
+    var h = new Date().getHours();
+    $("avatar").textContent = (user.name || "U").trim().charAt(0).toUpperCase();
+    $("wName").textContent = (h < 12 ? "🌅 Good morning" : h < 17 ? "☀️ Good afternoon" : h < 21 ? "🌇 Good evening" : "🌙 Good night") + ", " + user.name + "!";
+
+    /* Quick actions */
+    document.querySelectorAll(".qbtn").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var el = $(b.dataset.target); if (!el) return;
+        (el.closest(".card") || el.closest(".xcard") || el).scrollIntoView({behavior: "smooth", block: "center"});
+        if (/INPUT|BUTTON|TEXTAREA|SELECT/.test(el.tagName)) setTimeout(function () { el.focus({preventScroll: true}); }, 500);
+      });
+    });
+    function runSearch(f, t) {
+      $("from").value = f; $("to").value = t; $("searchBtn").click();
+      $("searchBtn").closest(".card").scrollIntoView({behavior: "smooth", block: "center"});
+    }
+
+    /* =========================================
+       AZURE MAPS
+       ========================================= */
+    var AZURE_MAPS_CLIENT_ID = "92ae6c4f-481c-44ae-bc88-4b7bcf9c6898";
+
+    // [longitude, latitude] (approximate sample positions)
+    var STOPS = {
+      "Kozhikode":     {pos: [75.7804, 11.2588], note: "Main city bus stand"},
+      "Feroke":        {pos: [75.8340, 11.1830], note: "Feroke bus stop"},
+      "Kunnamangalam": {pos: [75.8770, 11.3050], note: "Kunnamangalam bus stop"},
+      "Thamarassery":  {pos: [75.9300, 11.4130], note: "Thamarassery bus stop"}
+    };
+    var map = null, ds = null, popups = {}, userMarker = null, satellite = false;
+
+    function setInfo(text, stop) {
+      $("mapInfoTxt").textContent = text;
+      $("mapFind").hidden = !stop;
+      $("mapFind").dataset.stop = stop || "";
+    }
+    function markChip(name) {
+      document.querySelectorAll("#stopChips button").forEach(function (b) { b.classList.toggle("on", b.dataset.stop === name); });
+    }
+    function closePopups() { Object.keys(popups).forEach(function (k) { popups[k].close(); }); }
+
+    function focusStop(name) {
+      var s = STOPS[name]; if (!s) return;
+      markChip(name);
+      setInfo("🚏 " + name + " — " + s.note, name);
+      if (map) {
+        closePopups();
+        map.setCamera({center: s.pos, zoom: 13, type: "fly", duration: 800});
+        if (popups[name]) popups[name].open(map);
+      }
+    }
+
+    function drawRoute(a, b) {
+      if (!map || !ds || !STOPS[a] || !STOPS[b] || a === b) return;
+      ds.clear();
+      ds.add(new atlas.data.LineString([STOPS[a].pos, STOPS[b].pos]));
+      map.setCamera({bounds: atlas.data.BoundingBox.fromPositions([STOPS[a].pos, STOPS[b].pos]), padding: 70, type: "fly", duration: 800});
+    }
+
+    function syncFromSearch() {
+      var f = $("from").value, t = $("to").value;
+      if (f && t && STOPS[f] && STOPS[t] && f !== t) {
+        markChip(""); drawRoute(f, t);
+        setInfo("🛣️ Route shown: " + f + " → " + t, "");
+      } else if (t && STOPS[t] && t !== "Kozhikode") {
+        markChip(t); drawRoute("Kozhikode", t);
+        setInfo("🛣️ Route shown: Kozhikode → " + t, "");
+      } else if (f && STOPS[f]) { focusStop(f); }
+    }
+
+    $("stopChips").innerHTML = Object.keys(STOPS).map(function (n) {
+      return '<button type="button" data-stop="' + esc(n) + '">🚏 ' + esc(n) + '</button>';
+    }).join("");
+    $("stopChips").addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-stop]"); if (b) focusStop(b.dataset.stop);
+    });
+
+    $("mapFind").addEventListener("click", function () {
+      var s = $("mapFind").dataset.stop; if (!s) return;
+      if (s === "Kozhikode") runSearch("Kozhikode", "");
+      else runSearch("Kozhikode", s);
+    });
+
+    
+function initMap() {
+  var el = $("map");
+
+  if (typeof atlas === "undefined") {
+    el.innerHTML = '<div class="map-msg">Azure Maps SDK could not load. Check your internet connection.</div>';
+    return;
+  }
+
+  try {
+    map = new atlas.Map("map", {
+      center: [75.7804, 11.2588],
+      zoom: 10,
+      language: "en-US",
+
+      authOptions: {
+        authType: "anonymous",
+        clientId: AZURE_MAPS_CLIENT_ID,
+
+        getToken: function (resolve, reject) {
+          fetch("https://ptportal-api-cin-2026-1205.azurewebsites.net/api/maps/token", {
+            method: "GET",
+            cache: "no-store"
+          })
+          .then(function (response) {
+            if (!response.ok) {
+              throw new Error("Token request failed: " + response.status);
+            }
+            return response.json();
+          })
+          .then(function (data) {
+            if (!data.token) {
+              throw new Error("Token missing from response");
+            }
+            resolve(data.token);
+          })
+          .catch(function (error) {
+            console.error("Azure Maps authentication error:", error);
+            reject(error);
+          });
+        }
+      }
+    });
+
+    map.events.add("error", function (event) {
+      console.error("Azure Maps error:", event);
+    });
+
+    map.events.add("ready", function () {
+      console.log("Azure Maps loaded successfully!");
+
+      map.controls.add(
+        [
+          new atlas.control.ZoomControl(),
+          new atlas.control.CompassControl()
+        ],
+        { position: "top-right" }
+      );
+
+      ds = new atlas.source.DataSource();
+      map.sources.add(ds);
+
+      map.layers.add(
+        new atlas.layer.LineLayer(ds, null, {
+          strokeColor: "#ffc300",
+          strokeWidth: 6,
+          lineJoin: "round",
+          lineCap: "round"
+        }),
+        "labels"
+      );
+
+      Object.keys(STOPS).forEach(function (name) {
+        var popup = new atlas.Popup({
+          content: '<div class="pop"><b>' +
+            esc(name) + '</b><br>' +
+            esc(STOPS[name].note) + '</div>',
+          position: STOPS[name].pos,
+          pixelOffset: [0, -34]
+        });
+
+        popups[name] = popup;
+
+        var marker = new atlas.HtmlMarker({
+          position: STOPS[name].pos,
+          htmlContent: '<div class="pin">🚏</div>'
+        });
+
+        map.markers.add(marker);
+
+        map.events.add("click", marker, function () {
+          focusStop(name);
+        });
+      });
+
+      map.setCamera({
+        bounds: atlas.data.BoundingBox.fromPositions(
+          Object.keys(STOPS).map(function (key) {
+            return STOPS[key].pos;
+          })
+        ),
+        padding: 60
+      });
+    });
+
+  } catch (error) {
+    console.error("Map initialization error:", error);
+    el.innerHTML = '<div class="map-msg">Unable to initialize Azure Maps. Check the browser console.</div>';
+  }
+}
+
+
+    $("styleBtn").addEventListener("click", function () {
+      if (!map) { toast("Add your Azure Maps key to use map styles."); return; }
+      satellite = !satellite;
+      map.setStyle({style: satellite ? "satellite_road_labels" : "road"});
+      $("styleBtn").textContent = satellite ? "🗺️ Road map" : "🛰️ Satellite";
+    });
+
+    function km(a, b) {
+      var R = 6371, r = Math.PI / 180;
+      var dLat = (b[1] - a[1]) * r, dLon = (b[0] - a[0]) * r;
+      var x = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(a[1] * r) * Math.cos(b[1] * r) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+    }
+
+    $("locBtn").addEventListener("click", function () {
+      if (!navigator.geolocation) { toast("Location is not supported in this browser."); return; }
+      toast("📍 Finding your location...");
+      navigator.geolocation.getCurrentPosition(function (p) {
+        var me = [p.coords.longitude, p.coords.latitude], best = "", bd = 1e9;
+        Object.keys(STOPS).forEach(function (n) { var d = km(me, STOPS[n].pos); if (d < bd) { bd = d; best = n; } });
+        if (map) {
+          if (userMarker) map.markers.remove(userMarker);
+          userMarker = new atlas.HtmlMarker({position: me, htmlContent: '<div class="pin">🔵</div>'});
+          map.markers.add(userMarker);
+          map.setCamera({bounds: atlas.data.BoundingBox.fromPositions([me, STOPS[best].pos]), padding: 80, type: "fly", duration: 800});
+        }
+        markChip(best);
+        setInfo("📍 Nearest stop: " + best + " (about " + bd.toFixed(1) + " km away, straight line)", best);
+      }, function () {
+        toast("Could not get your location. Please allow location access.");
+      }, {enableHighAccuracy: true, timeout: 10000});
+    });
+
+    ["from", "to"].forEach(function (id) { $(id).addEventListener("change", syncFromSearch); });
+    $("searchBtn").addEventListener("click", function () { setTimeout(syncFromSearch, 0); });
+    initMap();
+
+    /* =========================================
+       NEXT DEPARTURES (reads the table from script.js)
+       ========================================= */
+    var parsed = [], reminders = {};
+    function toMin(txt) {
+      var m = /(\d{1,2}):(\d{2})\s*(AM|PM)?/i.exec(txt || ""); if (!m) return null;
+      var hh = +m[1], mm = +m[2], ap = m[3] ? m[3].toUpperCase() : "";
+      if (ap === "PM" && hh < 12) hh += 12; if (ap === "AM" && hh === 12) hh = 0;
+      return hh * 60 + mm;
+    }
+    function parseRows() {
+      parsed = [];
+      document.querySelectorAll("#rows tr").forEach(function (tr) {
+        var td = tr.querySelectorAll("td"); if (td.length < 5) return;
+        var mins = toMin(td[3].textContent); if (mins === null) return;
+        var st = td[4].textContent.trim();
+        parsed.push({route: td[0].textContent.trim(), from: td[1].textContent.trim(), to: td[2].textContent.trim(),
+          timeText: td[3].textContent.trim(), mins: mins, status: st, cancelled: /cancel/i.test(st), delayed: /delay/i.test(st)});
+      });
+    }
+    function upcoming() {
+      var n = new Date(), nm = n.getHours() * 60 + n.getMinutes();
+      return parsed.filter(function (b) { return !b.cancelled && b.mins - nm >= 0; })
+        .map(function (b) { b.d = b.mins - nm; return b; })
+        .sort(function (a, b) { return a.d - b.d; }).slice(0, 4);
+    }
+    function renderBoard() {
+      var list = upcoming();
+      if (!list.length) { $("board").innerHTML = '<span class="empty">No upcoming buses. Search a route to see the next departures.</span>'; return; }
+      $("board").innerHTML = list.map(function (b) {
+        var eta = b.d === 0 ? "Now" : b.d < 60 ? "in " + b.d + " min" : "in " + Math.floor(b.d / 60) + "h " + (b.d % 60) + "m";
+        var key = b.route + "@" + b.mins;
+        return '<div class="dep"><span class="rt">' + esc(b.route) + '</span>' +
+          '<span class="dest">' + esc(b.from) + ' → ' + esc(b.to) + '<small>' + esc(b.timeText) + ' • ' + esc(b.status) + '</small></span>' +
+          '<span class="eta ' + (b.d <= 10 ? "soon" : b.delayed ? "late" : "") + '">' + eta + '</span>' +
+          '<button type="button" class="' + (reminders[key] ? "set" : "") + '" data-key="' + esc(key) + '" data-route="' + esc(b.route) + '" data-mins="' + b.mins + '" title="Remind me 10 min before">' + (reminders[key] ? "✔" : "🔔") + '</button></div>';
+      }).join("");
+    }
+    function notify(text) {
+      toast("🔔 " + text);
+      try { if ("Notification" in window && Notification.permission === "granted") new Notification("Public Transport Portal", {body: text}); } catch (e) {}
+    }
+    $("board").addEventListener("click", function (e) {
+      var btn = e.target.closest("button[data-key]"); if (!btn) return;
+      var key = btn.dataset.key, route = btn.dataset.route, mins = +btn.dataset.mins;
+      if (reminders[key]) { clearTimeout(reminders[key]); delete reminders[key]; toast("Reminder removed."); renderBoard(); return; }
+      var n = new Date(), nm = n.getHours() * 60 + n.getMinutes() + n.getSeconds() / 60, wait = (mins - 10 - nm) * 60000;
+      var msg = "Route " + route + " leaves in about 10 minutes. Time to head to the stop!";
+      if ("Notification" in window && Notification.permission === "default") { try { Notification.requestPermission(); } catch (x) {} }
+      if (wait <= 0) { notify(msg); return; }
+      reminders[key] = setTimeout(function () { delete reminders[key]; notify(msg); renderBoard(); }, wait);
+      toast("✔ Reminder set for Route " + route + "."); renderBoard();
+    });
+    if ($("rows") && "MutationObserver" in window) {
+      new MutationObserver(function () { parseRows(); renderBoard(); }).observe($("rows"), {childList: true, subtree: true});
+    }
+    parseRows(); renderBoard(); setInterval(renderBoard, 30000);
+
+    /* Favourites + recent */
+    var favKey = "tp_fav_" + user.email, favs = load(favKey, []);
+    function label(r) { return (r.f || "Any") + " → " + (r.t || "Any"); }
+    function renderFavs() {
+      var box = $("favList"); box.innerHTML = "";
+      if (!favs.length) { box.innerHTML = '<span class="empty">Select From / To in Find a bus, then save it here.</span>'; return; }
+      favs.forEach(function (r, i) {
+        var pill = document.createElement("span"); pill.className = "pill";
+        var go = document.createElement("button"); go.type = "button"; go.textContent = "⭐ " + label(r);
+        go.addEventListener("click", function () { runSearch(r.f, r.t); });
+        var del = document.createElement("button"); del.type = "button"; del.textContent = "✕"; del.setAttribute("aria-label", "Remove favourite");
+        del.addEventListener("click", function () { favs.splice(i, 1); save(favKey, favs); renderFavs(); });
+        pill.appendChild(go); pill.appendChild(del); box.appendChild(pill);
+      });
+    }
+    $("favAdd").addEventListener("click", function () {
+      var f = $("from").value, t = $("to").value;
+      if (!f && !t) { toast("Choose From or To in Find a bus first."); return; }
+      if (favs.some(function (r) { return r.f === f && r.t === t; })) { toast("Already in favourites."); return; }
+      favs.unshift({f: f, t: t}); favs = favs.slice(0, 6); save(favKey, favs); renderFavs(); toast("⭐ Route saved!");
+    });
+
+    var recKey = "tp_recent_" + user.email, recent = load(recKey, []);
+    function renderRecent() {
+      var box = $("recentList"); box.innerHTML = "";
+      if (!recent.length) { box.innerHTML = '<span class="empty">Your searches will appear here.</span>'; return; }
+      recent.forEach(function (r) {
+        var b = document.createElement("button"); b.type = "button"; b.className = "plain"; b.textContent = "🚏 " + label(r);
+        b.addEventListener("click", function () { runSearch(r.f, r.t); }); box.appendChild(b);
+      });
+    }
+    $("searchBtn").addEventListener("click", function () {
+      var f = $("from").value, t = $("to").value; if (!f && !t) return;
+      recent = recent.filter(function (r) { return !(r.f === f && r.t === t); });
+      recent.unshift({f: f, t: t}); recent = recent.slice(0, 5); save(recKey, recent); renderRecent();
+    });
+
+    /* Fare calculator (sample) */
+    var kmFrom = {"Kozhikode": 0, "Feroke": 10, "Kunnamangalam": 14, "Thamarassery": 38};
+    (function () {
+      var opts = Object.keys(kmFrom).map(function (p) { return "<option>" + p + "</option>"; }).join("");
+      $("fareFrom").innerHTML = opts; $("fareTo").innerHTML = opts;
+      $("fareFrom").value = "Kozhikode"; $("fareTo").value = "Feroke";
+    })();
+    $("fareBtn").addEventListener("click", function () {
+      var a = $("fareFrom").value, b = $("fareTo").value, out = $("fareOut"); out.hidden = false;
+      if (a === b) { out.textContent = "Please choose two different places."; return; }
+      var d = a === "Kozhikode" ? kmFrom[b] : b === "Kozhikode" ? kmFrom[a] : kmFrom[a] + kmFrom[b];
+      var base = Math.max(10, Math.round(10 + Math.max(0, d - 5) * 1.2));
+      var pax = Math.min(10, Math.max(1, parseInt($("farePax").value, 10) || 1));
+      out.innerHTML = "<b>₹" + (Math.round(base * (parseFloat($("fareType").value) || 1)) * pax) + "</b>" + esc(a) + " → " + esc(b) + " • ~" + d + " km • " + pax + " passenger(s)";
+    });
+
+    /* =========================================
+       MY COMPLAINTS (track only your own)
+       ========================================= */
+    var mineKey = "tp_mycomplaints_" + user.email, mine = load(mineKey, []), pending = null, allowTrack = false;
+    function sameId(a, b) { return String(a).trim().toUpperCase() === String(b).trim().toUpperCase(); }
+    function isMine(id) { return mine.some(function (m) { return sameId(m.id, id); }); }
+    function renderMine() {
+      var box = $("myComplaints");
+      if (!mine.length) { box.innerHTML = '<span class="empty">You have not submitted any complaints yet. After you submit one, it will appear here.</span>'; return; }
+      box.innerHTML = mine.map(function (m) {
+        var d = m.date ? new Date(m.date).toLocaleDateString("en-IN") : "";
+        return '<div class="mine-item"><div><b>' + esc(m.id) + '</b><small>' + (m.route ? "Route " + esc(m.route) + " • " : "") + esc(d) + '</small></div>' +
+          '<button class="btn" type="button" data-id="' + esc(m.id) + '">Check status</button></div>';
+      }).join("");
+    }
+    $("myComplaints").addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-id]"); if (!b) return;
+      $("trackId").value = b.dataset.id; allowTrack = true; $("trackBtn").click(); allowTrack = false;
+      $("trackResult").scrollIntoView({behavior: "smooth", block: "nearest"});
+    });
+    document.addEventListener("click", function (e) {
+      var b = e.target.closest("#trackBtn"); if (!b || allowTrack) return;
+      var id = $("trackId").value.trim(), res = $("trackResult");
+      if (!id) { e.stopPropagation(); e.preventDefault(); res.hidden = false; res.textContent = "Please choose one of your complaints above."; return; }
+      if (!isMine(id)) {
+        e.stopPropagation(); e.preventDefault(); res.hidden = false;
+        res.textContent = mine.length ? "❌ This complaint ID is not in your account. You can track only your own complaints." : "❌ You have not submitted any complaints yet.";
+      }
+    }, true);
+    document.addEventListener("submit", function (e) {
+      if (e.target && e.target.id === "complaintForm") pending = {route: $("cRoute").value.trim(), date: new Date().toISOString()};
+    }, true);
+    function captureId() {
+      var box = $("cResult"); if (!box || box.hidden || !pending) return;
+      var id = "", el = box.querySelector("b, strong");
+      if (el) id = el.textContent.trim();
+      if (!id) { var m = /\b[A-Za-z]{2,5}-[A-Za-z0-9-]+\b/.exec(box.textContent); if (m) id = m[0]; }
+      if (!id || /\s/.test(id)) return;
+      if (!isMine(id)) { mine.unshift({id: id, route: pending.route, date: pending.date}); mine = mine.slice(0, 50); save(mineKey, mine); renderMine(); }
+      $("trackId").value = id; pending = null;
+    }
+    if ("MutationObserver" in window) {
+      new MutationObserver(captureId).observe($("cResult"), {childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["hidden"]});
+    }
+
+    /* Counter, back to top, reveal */
+    var ta = $("cText");
+    function count() { $("cCount").textContent = ta.value.length + " / " + ta.maxLength; }
+    ta.addEventListener("input", count);
+    $("complaintForm").addEventListener("reset", function () { setTimeout(count, 0); });
+    $("complaintForm").addEventListener("submit", function () { setTimeout(count, 50); });
+    count();
+
+    window.addEventListener("scroll", function () { $("toTop").classList.toggle("show", window.scrollY > 400); }, {passive: true});
+    $("toTop").addEventListener("click", function () { window.scrollTo({top: 0, behavior: "smooth"}); });
+
+    var items = document.querySelectorAll(".reveal");
+    if ("IntersectionObserver" in window) {
+      var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }); }, {threshold: 0.05});
+      items.forEach(function (el) { io.observe(el); });
+    } else { items.forEach(function (el) { el.classList.add("in"); }); }
+
+    renderFavs(); renderRecent(); renderMine();
+    if (mine.length) $("trackId").value = mine[0].id;
+    toast("👋 Welcome back, " + user.name + "!");
+  })();
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,1141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin Dashboard - Public Transport Portal</title>
+
+<!-- Login check: only logged-in users can open this page -->
+<script>
+(function () {
+    var s = null;
+    try {
+        s = JSON.parse(
+            sessionStorage.getItem("tp_session") ||
+            localStorage.getItem("tp_session") ||
+            "null"
+        );
+    } catch (e) {}
+    if (!s || !s.email) {
+        location.replace("login.html");
+        return;
+    }
+    window.currentUser = s;
+})();
+</script>
+
+<style>
+:root{
+    --bg1:#0b2a4a; --bg2:#1d6fa5;
+    --card:rgba(255,255,255,.93); --text:#12263a; --muted:#5b6b7b;
+    --accent:#ffc300; --accent2:#0b6e99;
+    --border:rgba(120,140,160,.28); --th-bg:#0b6e99;
+    --input-bg:#fff; --input-border:#b9c7d4;
+    --shadow:0 6px 18px rgba(0,0,0,.2);
+}
+[data-theme="dark"]{
+    --bg1:#050d18; --bg2:#12304d;
+    --card:rgba(18,32,48,.93); --text:#eaf2fa; --muted:#9db0c3;
+    --border:rgba(120,140,160,.3);
+    --input-bg:#0b1c33; --input-border:#2f4c6e;
+}
+*{box-sizing:border-box; margin:0; padding:0}
+html{scroll-behavior:smooth}
+body{
+    font-family:"Segoe UI",Roboto,Arial,sans-serif; color:var(--text); min-height:100vh;
+    background:linear-gradient(180deg,var(--bg1) 0%,var(--bg2) 60%,#f4c06a 100%) fixed;
+    padding-bottom:170px;
+}
+
+/* ---------- Header ---------- */
+header{
+    display:flex; flex-wrap:wrap; gap:14px; justify-content:space-between;
+    align-items:center; padding:18px 5vw; color:#fff;
+}
+.brand{display:flex; align-items:center; gap:12px}
+.logo{font-size:2rem; background:var(--accent); border-radius:12px; padding:6px 10px; color:#000}
+header h1{font-size:1.4rem}
+header p{font-size:.85rem; opacity:.85}
+.clock{text-align:right}
+#time{font-size:2rem; font-weight:700; letter-spacing:1px}
+#date{font-size:.95rem; opacity:.9}
+.head-actions{display:flex; gap:8px; flex-wrap:wrap}
+button{cursor:pointer; font-family:inherit}
+.toggle{
+    background:var(--accent); border:0; border-radius:20px; padding:8px 14px;
+    font-weight:600; color:#12263a; font-size:.9rem;
+}
+.toggle.light{background:#fff}
+.greet{padding:0 5vw 10px; color:#fff; font-size:1.1rem}
+
+/* ---------- Layout ---------- */
+main{padding:10px 5vw; max-width:1250px; margin:auto}
+.section-gap{margin-bottom:20px}
+
+/* Welcome banner */
+.welcome{
+    display:flex; align-items:center; gap:16px; flex-wrap:wrap;
+    padding:18px 22px; margin-bottom:18px;
+    background:linear-gradient(120deg,rgba(255,195,0,.95),rgba(255,224,130,.95));
+    color:#3b2d00; border-radius:20px; box-shadow:0 8px 22px rgba(0,0,0,.25);
+}
+.avatar{
+    width:56px; height:56px; border-radius:50%; background:#0b6e99; color:#fff;
+    display:flex; align-items:center; justify-content:center;
+    font-size:1.6rem; font-weight:800; flex:none; border:3px solid #fff;
+}
+.welcome h2{font-size:1.3rem}
+.welcome p{font-size:.92rem; opacity:.85}
+.welcome .spacer{flex:1}
+.badge-today{background:#0b6e99; color:#fff; padding:8px 14px; border-radius:20px; font-weight:600; font-size:.9rem}
+
+/* Quick actions */
+.quick{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:18px}
+.qbtn{
+    border:0; padding:16px 10px; border-radius:16px; background:var(--card); color:var(--text);
+    box-shadow:var(--shadow); font-size:.95rem; font-weight:600; transition:transform .2s, box-shadow .2s;
+}
+.qbtn span{display:block; font-size:1.8rem; margin-bottom:4px}
+.qbtn:hover{transform:translateY(-4px); box-shadow:0 12px 24px rgba(0,0,0,.28)}
+
+/* Ticker */
+.ticker{
+    overflow:hidden; white-space:nowrap; background:rgba(0,0,0,.35); color:#fff;
+    border-radius:30px; padding:9px 0; display:flex; align-items:center; margin-bottom:18px;
+}
+.ticker b{background:var(--accent); color:#12263a; padding:4px 14px; border-radius:20px; margin:0 12px; flex:none}
+.ticker-track{display:inline-block; padding-left:100%; animation:scrollTxt 40s linear infinite}
+.ticker:hover .ticker-track{animation-play-state:paused}
+@keyframes scrollTxt{to{transform:translateX(-100%)}}
+
+/* Stats */
+.stats{display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px; margin-bottom:20px}
+.stat{
+    background:var(--card); border-radius:16px; padding:16px; text-align:center;
+    box-shadow:var(--shadow); border-bottom:5px solid var(--accent);
+}
+.stat .icon{font-size:1.8rem}
+.stat .num{font-size:2rem; font-weight:800; color:var(--accent2)}
+[data-theme="dark"] .stat .num{color:#7cc8ee}
+.stat .lbl{color:var(--muted); font-size:.9rem}
+
+/* Cards */
+.grid{display:grid; grid-template-columns:1fr 1fr; gap:20px}
+.form-grid{display:grid; grid-template-columns:1fr 1fr; gap:0 20px}
+.card{
+    background:var(--card); border-radius:16px; padding:20px; margin-bottom:20px;
+    box-shadow:var(--shadow); min-width:0; transition:transform .2s;
+}
+.card h2{font-size:1.2rem; margin-bottom:12px}
+.card .sub{color:var(--muted); font-size:.9rem; margin-bottom:10px}
+
+/* Extras */
+.extra-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px; margin-bottom:20px}
+.xcard{background:var(--card); border-radius:16px; padding:18px; box-shadow:var(--shadow); transition:transform .2s}
+.xcard:hover{transform:translateY(-3px)}
+.xcard h3{font-size:1.05rem; margin-bottom:10px}
+.sum-grid{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+.sum{padding:10px; border-radius:12px; background:rgba(120,140,160,.14); text-align:center; font-size:.85rem; color:var(--muted)}
+.sum b{display:block; font-size:1.5rem; color:var(--text)}
+.tip-text{min-height:64px; font-size:.98rem; line-height:1.45; transition:opacity .4s}
+
+/* Forms */
+label{display:block; margin:10px 0 5px; font-size:.9rem; font-weight:600; color:var(--muted)}
+input,select,textarea{
+    width:100%; padding:10px; border:1px solid var(--input-border); border-radius:10px;
+    font-size:1rem; font-family:inherit; background:var(--input-bg); color:var(--text);
+}
+textarea{resize:vertical}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid rgba(255,195,0,.6)}
+.primary{background:var(--accent2); color:#fff; border:0; border-radius:10px; padding:10px 18px; font-size:1rem; font-weight:600; margin-top:14px}
+.primary:hover{filter:brightness(1.15)}
+.delete{background:#fee2e2; color:#b91c1c; border:0; border-radius:8px; padding:7px 10px; font-weight:600}
+.delete:hover{background:#fecaca}
+.message{display:none; padding:10px; margin-top:12px; background:rgba(30,158,90,.15); color:#1e9e5a; border-radius:10px; font-weight:600}
+
+/* Filters */
+.toolbar{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:12px 0 0}
+.toolbar input{max-width:280px}
+.chip{border:0; background:#e6f1f8; color:#0b4b6b; border-radius:20px; padding:6px 13px; font-size:.85rem; font-weight:600}
+.chip:hover{background:var(--accent); color:#12263a}
+.chip.active{background:var(--accent2); color:#fff}
+
+/* Tables */
+.table-wrap{overflow-x:auto; margin-top:14px; border-radius:10px}
+table{width:100%; border-collapse:collapse; min-width:650px}
+th{background:var(--th-bg); color:#fff; text-align:left; padding:11px; font-size:.9rem}
+td{padding:11px; border-bottom:1px solid var(--border); font-size:.93rem}
+tbody tr:hover{background:rgba(255,195,0,.1)}
+.status{padding:4px 10px; border-radius:20px; font-size:.78rem; font-weight:600; display:inline-block}
+.received{background:#dbeafe; color:#1d4ed8}
+.review{background:#fef3c7; color:#92400e}
+.resolved{background:#dcfce7; color:#166534}
+.s-on{background:#dcfce7; color:#166534}
+.s-delay{background:#fef3c7; color:#92400e}
+.s-cancel{background:#fee2e2; color:#b91c1c}
+
+/* Alerts */
+.alert-item{
+    padding:12px; border-radius:12px; margin-bottom:10px; display:flex; justify-content:space-between;
+    align-items:center; gap:10px; background:rgba(120,140,160,.12); border-left:5px solid var(--accent2);
+}
+.alert-item.delay{border-left-color:#e6a100; background:rgba(230,161,0,.12)}
+.alert-item.cancel{border-left-color:#d64545; background:rgba(214,69,69,.12)}
+.alert-item p{font-size:.85rem; color:var(--muted); margin-top:4px; overflow-wrap:anywhere}
+
+footer{text-align:center; color:#fff; padding:20px; font-size:.85rem}
+
+/* Back to top + toast */
+#toTop{
+    position:fixed; right:18px; bottom:190px; width:46px; height:46px; border:0; border-radius:50%;
+    background:#0b6e99; color:#fff; font-size:1.3rem; box-shadow:0 6px 16px rgba(0,0,0,.35);
+    opacity:0; pointer-events:none; transition:opacity .3s; z-index:20;
+}
+#toTop.show{opacity:1; pointer-events:auto}
+#toast{
+    position:fixed; left:50%; top:18px; transform:translate(-50%,-120px); background:#1e9e5a; color:#fff;
+    padding:12px 22px; border-radius:30px; box-shadow:0 8px 20px rgba(0,0,0,.35); z-index:50; transition:transform .5s;
+}
+#toast.show{transform:translate(-50%,0)}
+
+/* Reveal */
+.reveal{opacity:0; transform:translateY(24px); transition:opacity .6s, transform .6s}
+.reveal.in{opacity:1; transform:none}
+
+/* Scenery */
+.scene{position:fixed; left:0; right:0; bottom:0; height:170px; pointer-events:none; z-index:-1}
+.scene svg.city{position:absolute; bottom:28px; width:100%; height:120px}
+.road{position:absolute; bottom:0; width:100%; height:38px; background:#2b2f36; border-top:4px solid #555}
+.road::after{
+    content:""; position:absolute; top:15px; left:0; right:0; height:4px;
+    background:repeating-linear-gradient(90deg,#fff 0 40px,transparent 40px 80px); animation:lane 2s linear infinite;
+}
+@keyframes lane{to{background-position:-80px 0}}
+.bus{position:absolute; bottom:12px; left:-160px; font-size:0; animation:drive 18s linear infinite}
+@keyframes drive{to{left:105vw}}
+
+@media(max-width:850px){
+    .grid,.form-grid{grid-template-columns:1fr}
+    .clock{text-align:left}
+}
+@media (prefers-reduced-motion:reduce){
+    html{scroll-behavior:auto}
+    .ticker-track{animation:none; padding-left:0}
+    .reveal{opacity:1; transform:none; transition:none}
+    .bus,.road::after{animation:none}
+    .bus{left:8%}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <div class="brand">
+        <div class="logo">🚌</div>
+        <div>
+            <h1>Public Transport Portal</h1>
+            <p>Administrator Control Panel • Kozhikode</p>
+        </div>
+    </div>
+
+    <div class="clock">
+        <div id="time">--:--:--</div>
+        <div id="date">Loading date...</div>
+    </div>
+
+    <div class="head-actions">
+        <button class="toggle" id="themeBtn" type="button">🌙 Dark mode</button>
+        <button class="toggle" type="button" onclick="goToUserDashboard()">🚌 Passenger view</button>
+        <button class="toggle light" type="button" onclick="adminLogout()">🚪 Logout</button>
+    </div>
+</header>
+
+<div class="greet" id="greet">Welcome, Administrator! Manage schedules, alerts and complaints.</div>
+
+<main>
+
+    <!-- WELCOME BANNER -->
+    <section class="welcome reveal" aria-label="Welcome">
+        <div class="avatar" id="avatar" aria-hidden="true">A</div>
+        <div>
+            <h2 id="wName">Welcome, Administrator!</h2>
+            <p id="wSub">Keep passengers informed with accurate schedules and quick replies.</p>
+        </div>
+        <div class="spacer"></div>
+        <div class="badge-today" id="wBadge">⏳ Loading complaints...</div>
+    </section>
+
+    <!-- QUICK ACTIONS -->
+    <nav class="quick reveal" aria-label="Quick actions">
+        <button class="qbtn" type="button" data-target="route"><span>🚌</span>Bus schedules</button>
+        <button class="qbtn" type="button" data-target="alertTitle"><span>📢</span>Publish alert</button>
+        <button class="qbtn" type="button" data-target="complaintTable"><span>📝</span>Complaints</button>
+        <button class="qbtn" type="button" id="refreshBtn"><span>🔄</span>Refresh data</button>
+    </nav>
+
+    <!-- TICKER -->
+    <div class="ticker reveal" role="marquee" aria-label="Admin tips">
+        <b>📣 ADMIN</b>
+        <div class="ticker-track">
+            Update delays and cancellations as soon as they happen •
+            Reply to new complaints within 24 hours •
+            Mark a complaint "In Progress" so passengers know it is being handled •
+            Remove old alerts so passengers see only current information •
+            Double-check the departure time before adding a schedule
+        </div>
+    </div>
+
+    <!-- STATISTICS -->
+    <section class="stats reveal">
+        <div class="stat">
+            <div class="icon">🕒</div>
+            <div class="num" id="totalBuses">0</div>
+            <div class="lbl">Bus schedules</div>
+        </div>
+        <div class="stat">
+            <div class="icon">🛣️</div>
+            <div class="num" id="totalRoutes">0</div>
+            <div class="lbl">Route numbers</div>
+        </div>
+        <div class="stat">
+            <div class="icon">⚠️</div>
+            <div class="num" id="totalAlerts">0</div>
+            <div class="lbl">Service alerts</div>
+        </div>
+        <div class="stat">
+            <div class="icon">📝</div>
+            <div class="num" id="totalComplaints">0</div>
+            <div class="lbl">Complaints</div>
+        </div>
+    </section>
+
+    <!-- SUMMARY AND TIP -->
+    <section class="extra-grid reveal" aria-label="Summary">
+        <div class="xcard">
+            <h3>📊 Today's summary</h3>
+            <div class="sum-grid">
+                <div class="sum"><b id="sumDelayed">0</b>Delayed buses</div>
+                <div class="sum"><b id="sumCancelled">0</b>Cancelled buses</div>
+                <div class="sum"><b id="sumPending">0</b>Pending complaints</div>
+                <div class="sum"><b id="sumResolved">0</b>Resolved complaints</div>
+            </div>
+        </div>
+        <div class="xcard">
+            <h3>💡 Admin tip</h3>
+            <p class="tip-text" id="tipText"></p>
+        </div>
+    </section>
+
+    <!-- BUS MANAGEMENT -->
+    <section class="card reveal">
+        <h2>🚌 Manage bus schedules</h2>
+
+        <form id="busForm">
+            <div class="form-grid">
+                <div>
+                    <label for="route">Route number</label>
+                    <input id="route" placeholder="Example: 301" required maxlength="10">
+                </div>
+                <div>
+                    <label for="busTime">Departure time</label>
+                    <input id="busTime" type="time" required>
+                </div>
+                <div>
+                    <label for="busFrom">From</label>
+                    <input id="busFrom" placeholder="Kozhikode" required maxlength="60">
+                </div>
+                <div>
+                    <label for="busTo">To</label>
+                    <input id="busTo" placeholder="Feroke" required maxlength="60">
+                </div>
+                <div>
+                    <label for="busStatus">Bus status</label>
+                    <select id="busStatus">
+                        <option value="On Time">On time</option>
+                        <option value="Delayed">Delayed</option>
+                        <option value="Cancelled">Cancelled</option>
+                    </select>
+                </div>
+            </div>
+
+            <button class="primary" type="submit">+ Add bus schedule</button>
+            <div class="message" id="busMessage" role="status"></div>
+        </form>
+
+        <div class="toolbar">
+            <label class="sr-only" for="busSearch" style="position:absolute;left:-9999px">Search schedules</label>
+            <input id="busSearch" type="search" placeholder="🔎 Search route, from or to...">
+        </div>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Route</th>
+                        <th>From</th>
+                        <th>To</th>
+                        <th>Time</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="busTable"></tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- ALERT MANAGEMENT -->
+    <div class="grid reveal">
+
+        <section class="card">
+            <h2>📢 Publish service alert</h2>
+
+            <form id="alertForm">
+                <label for="alertTitle">Alert title</label>
+                <input id="alertTitle" placeholder="Example: Route 301 delayed" required maxlength="100">
+
+                <label for="alertMessage">Alert message</label>
+                <textarea id="alertMessage" rows="3" placeholder="Enter alert details" required maxlength="300"></textarea>
+
+                <label for="alertType">Alert type</label>
+                <select id="alertType">
+                    <option value="info">Information</option>
+                    <option value="delay">Delay</option>
+                    <option value="cancel">Cancellation</option>
+                </select>
+
+                <button class="primary" type="submit">Publish alert</button>
+                <div class="message" id="alertMessageBox" role="status"></div>
+            </form>
+        </section>
+
+        <section class="card">
+            <h2>📋 Published alerts</h2>
+            <div id="alertList"></div>
+        </section>
+
+    </div>
+
+    <!-- COMPLAINT MANAGEMENT -->
+    <section class="card reveal">
+        <h2>📝 Passenger complaints</h2>
+        <p class="sub">View complaints and update their progress.</p>
+
+        <div class="toolbar" id="complaintFilters">
+            <button class="chip active" type="button" data-filter="All">All</button>
+            <button class="chip" type="button" data-filter="Pending">Pending</button>
+            <button class="chip" type="button" data-filter="In Progress">In Progress</button>
+            <button class="chip" type="button" data-filter="Resolved">Resolved</button>
+            <button class="chip" type="button" data-filter="Rejected">Rejected</button>
+        </div>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Complaint ID</th>
+                        <th>Passenger</th>
+                        <th>Category</th>
+                        <th>Complaint</th>
+                        <th>Date</th>
+                        <th>Status</th>
+                        <th>Update</th>
+                    </tr>
+                </thead>
+                <tbody id="complaintTable"></tbody>
+            </table>
+        </div>
+    </section>
+
+</main>
+
+<!-- BACKGROUND SCENERY -->
+<div class="scene" aria-hidden="true">
+    <svg class="city" viewBox="0 0 1200 120" preserveAspectRatio="none">
+        <g fill="#0a1f33" opacity=".85">
+            <rect x="0" y="50" width="70" height="70"/>
+            <rect x="80" y="20" width="60" height="100"/>
+            <rect x="150" y="60" width="90" height="60"/>
+            <rect x="250" y="30" width="55" height="90"/>
+            <rect x="320" y="70" width="100" height="50"/>
+            <rect x="430" y="10" width="60" height="110"/>
+            <rect x="500" y="50" width="80" height="70"/>
+            <rect x="590" y="25" width="70" height="95"/>
+            <rect x="670" y="65" width="90" height="55"/>
+            <rect x="770" y="35" width="60" height="85"/>
+            <rect x="840" y="55" width="100" height="65"/>
+            <rect x="950" y="15" width="60" height="105"/>
+            <rect x="1020" y="60" width="80" height="60"/>
+            <rect x="1110" y="40" width="90" height="80"/>
+        </g>
+        <g fill="#ffd54f" opacity=".8">
+            <rect x="95" y="35" width="8" height="8"/>
+            <rect x="115" y="55" width="8" height="8"/>
+            <rect x="445" y="30" width="8" height="8"/>
+            <rect x="465" y="60" width="8" height="8"/>
+            <rect x="605" y="45" width="8" height="8"/>
+            <rect x="965" y="35" width="8" height="8"/>
+            <rect x="985" y="70" width="8" height="8"/>
+            <rect x="265" y="50" width="8" height="8"/>
+        </g>
+    </svg>
+
+    <div class="road"></div>
+
+    <div class="bus">
+        <svg width="150" height="62" viewBox="0 0 150 62">
+            <rect x="2" y="6" width="138" height="42" rx="10" fill="#ffc300"/>
+            <rect x="2" y="30" width="138" height="6" fill="#d89b00"/>
+            <g fill="#bfe3f5">
+                <rect x="12" y="14" width="22" height="16" rx="3"/>
+                <rect x="40" y="14" width="22" height="16" rx="3"/>
+                <rect x="68" y="14" width="22" height="16" rx="3"/>
+                <rect x="96" y="14" width="22" height="16" rx="3"/>
+            </g>
+            <rect x="122" y="14" width="16" height="26" rx="3" fill="#8fd0ee"/>
+            <circle cx="35" cy="50" r="9" fill="#222"/>
+            <circle cx="35" cy="50" r="4" fill="#aaa"/>
+            <circle cx="108" cy="50" r="9" fill="#222"/>
+            <circle cx="108" cy="50" r="4" fill="#aaa"/>
+            <rect x="132" y="38" width="8" height="5" fill="#fff"/>
+        </svg>
+    </div>
+</div>
+
+<footer>
+    © Public Transport Information Portal • Admin Dashboard
+</footer>
+
+<button id="toTop" type="button" aria-label="Back to top">⬆</button>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* =====================================
+   BACKEND CONFIGURATION (unchanged)
+===================================== */
+
+const API_BASE = "https://ptportal-api-cin-2026-1205.azurewebsites.net/api";
+
+let buses = [];
+let alerts = [];
+let complaints = [];
+let complaintFilter = "All";
+
+/* =====================================
+   API REQUEST HELPER (unchanged)
+===================================== */
+
+async function apiRequest(endpoint, options = {}) {
+
+    const response = await fetch(`${API_BASE}${endpoint}`, {
+        ...options,
+        headers: {
+            "Content-Type": "application/json",
+            ...(options.headers || {})
+        }
+    });
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+        throw new Error(data.message || "Backend request failed.");
+    }
+
+    return data;
+}
+
+/* =====================================
+   SAFE HTML
+===================================== */
+
+function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, character => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    }[character]));
+}
+
+/* =====================================
+   THEME
+===================================== */
+
+function applyTheme(theme) {
+
+    document.documentElement.setAttribute("data-theme", theme);
+
+    document.getElementById("themeBtn").textContent =
+        theme === "dark" ? "☀️ Light mode" : "🌙 Dark mode";
+}
+
+let savedTheme = "light";
+
+try {
+    savedTheme = localStorage.getItem("tp_theme") || "light";
+} catch (error) {}
+
+applyTheme(savedTheme);
+
+document.getElementById("themeBtn").addEventListener("click", function() {
+
+    const next =
+        document.documentElement.getAttribute("data-theme") === "dark"
+            ? "light"
+            : "dark";
+
+    applyTheme(next);
+
+    try {
+        localStorage.setItem("tp_theme", next);
+    } catch (error) {}
+});
+
+/* =====================================
+   CLOCK
+===================================== */
+
+function updateClock() {
+
+    const now = new Date();
+
+    document.getElementById("time").textContent =
+        now.toLocaleTimeString("en-IN", { hour12: false });
+
+    document.getElementById("date").textContent =
+        now.toLocaleDateString("en-IN", {
+            weekday: "long",
+            day: "numeric",
+            month: "long",
+            year: "numeric"
+        });
+}
+
+updateClock();
+setInterval(updateClock, 1000);
+
+/* =====================================
+   MESSAGE AND TOAST
+===================================== */
+
+function showMessage(id, message) {
+
+    const element = document.getElementById(id);
+
+    element.textContent = message;
+    element.style.display = "block";
+
+    setTimeout(() => {
+        element.style.display = "none";
+    }, 3000);
+}
+
+function toast(message) {
+    const t = document.getElementById("toast");
+    t.textContent = message;
+    t.classList.add("show");
+    setTimeout(() => t.classList.remove("show"), 3000);
+}
+
+/* =====================================
+   DASHBOARD STATISTICS
+===================================== */
+
+function complaintStatus(item) {
+    return item.status || "Pending";
+}
+
+function updateStats() {
+
+    document.getElementById("totalBuses").textContent = buses.length;
+
+    document.getElementById("totalRoutes").textContent =
+        new Set(buses.map(bus => bus.route)).size;
+
+    document.getElementById("totalAlerts").textContent = alerts.length;
+
+    document.getElementById("totalComplaints").textContent =
+        complaints.length;
+
+    // Summary card
+    const pending = complaints.filter(c => complaintStatus(c) === "Pending").length;
+    const resolved = complaints.filter(c => complaintStatus(c) === "Resolved").length;
+
+    document.getElementById("sumDelayed").textContent =
+        buses.filter(b => b.status === "Delayed").length;
+    document.getElementById("sumCancelled").textContent =
+        buses.filter(b => b.status === "Cancelled").length;
+    document.getElementById("sumPending").textContent = pending;
+    document.getElementById("sumResolved").textContent = resolved;
+
+    document.getElementById("wBadge").textContent =
+        pending > 0 ? "⏳ " + pending + " pending complaint" + (pending > 1 ? "s" : "")
+                    : "✅ No pending complaints";
+}
+
+/* =====================================
+   BUS MANAGEMENT
+===================================== */
+
+function busStatusClass(status) {
+
+    if (status === "Delayed") return "s-delay";
+    if (status === "Cancelled") return "s-cancel";
+
+    return "s-on";
+}
+
+async function loadBuses() {
+
+    buses = await apiRequest("/buses");
+
+    displayBuses();
+    updateStats();
+}
+
+function displayBuses() {
+
+    const table = document.getElementById("busTable");
+    const q = document.getElementById("busSearch").value.trim().toLowerCase();
+
+    const list = buses.filter(bus =>
+        !q || [bus.route, bus.from, bus.to].some(v =>
+            String(v ?? "").toLowerCase().includes(q))
+    );
+
+    if (!list.length) {
+        table.innerHTML =
+            '<tr><td colspan="6">' +
+            (buses.length ? "No schedules match your search." : "No bus schedules available.") +
+            '</td></tr>';
+        return;
+    }
+
+    table.innerHTML = list.map(bus => `
+        <tr>
+            <td>${escapeHTML(bus.route)}</td>
+            <td>${escapeHTML(bus.from)}</td>
+            <td>${escapeHTML(bus.to)}</td>
+            <td>${escapeHTML(bus.time)}</td>
+            <td>
+                <span class="status ${busStatusClass(bus.status)}">
+                    ${escapeHTML(bus.status)}
+                </span>
+            </td>
+            <td>
+                <button class="delete" type="button"
+                    onclick="deleteBus('${escapeHTML(bus.id)}')">
+                    Delete
+                </button>
+            </td>
+        </tr>
+    `).join("");
+}
+
+document.getElementById("busSearch").addEventListener("input", displayBuses);
+
+// Add bus
+document.getElementById("busForm").addEventListener("submit", async function(event) {
+
+    event.preventDefault();
+
+    const bus = {
+        route: document.getElementById("route").value.trim(),
+        from: document.getElementById("busFrom").value.trim(),
+        to: document.getElementById("busTo").value.trim(),
+        time: document.getElementById("busTime").value,
+        status: document.getElementById("busStatus").value
+    };
+
+    try {
+
+        await apiRequest("/buses", {
+            method: "POST",
+            body: JSON.stringify(bus)
+        });
+
+        this.reset();
+
+        await loadBuses();
+
+        showMessage("busMessage", "Bus schedule added successfully!");
+
+    } catch (error) {
+        alert(error.message);
+    }
+});
+
+// Delete bus
+async function deleteBus(id) {
+
+    if (!confirm("Are you sure you want to delete this bus schedule?")) {
+        return;
+    }
+
+    try {
+
+        await apiRequest(`/buses/${encodeURIComponent(id)}`, {
+            method: "DELETE"
+        });
+
+        await loadBuses();
+
+        alert("Bus schedule deleted successfully!");
+
+    } catch (error) {
+        alert(error.message);
+    }
+}
+
+/* =====================================
+   ALERT MANAGEMENT
+===================================== */
+
+async function loadAlerts() {
+
+    alerts = await apiRequest("/alerts");
+
+    displayAlerts();
+    updateStats();
+}
+
+function displayAlerts() {
+
+    const list = document.getElementById("alertList");
+
+    if (!alerts.length) {
+        list.innerHTML = "<p class='sub'>No published alerts.</p>";
+        return;
+    }
+
+    list.innerHTML = alerts.map(item => `
+        <div class="alert-item ${escapeHTML(item.type || "info")}">
+            <div>
+                <b>${escapeHTML(item.title)}</b>
+                <p>${escapeHTML(item.message)}</p>
+                <p>${escapeHTML(item.date || "")}</p>
+            </div>
+
+            <button class="delete" type="button"
+                onclick="deleteAlert('${escapeHTML(item.id)}')">
+                Delete
+            </button>
+        </div>
+    `).join("");
+}
+
+// Publish alert
+document.getElementById("alertForm").addEventListener("submit", async function(event) {
+
+    event.preventDefault();
+
+    const alertItem = {
+        title: document.getElementById("alertTitle").value.trim(),
+        message: document.getElementById("alertMessage").value.trim(),
+        type: document.getElementById("alertType").value
+    };
+
+    try {
+
+        await apiRequest("/alerts", {
+            method: "POST",
+            body: JSON.stringify(alertItem)
+        });
+
+        this.reset();
+
+        await loadAlerts();
+
+        showMessage(
+            "alertMessageBox",
+            "Service alert published successfully!"
+        );
+
+    } catch (error) {
+        alert(error.message);
+    }
+});
+
+// Delete alert
+async function deleteAlert(id) {
+
+    if (!confirm("Delete this service alert?")) {
+        return;
+    }
+
+    try {
+
+        await apiRequest(`/alerts/${encodeURIComponent(id)}`, {
+            method: "DELETE"
+        });
+
+        await loadAlerts();
+
+        alert("Alert deleted successfully!");
+
+    } catch (error) {
+        alert(error.message);
+    }
+}
+
+/* =====================================
+   COMPLAINT MANAGEMENT
+===================================== */
+
+async function loadComplaints() {
+
+    complaints = await apiRequest("/complaints");
+
+    displayComplaints();
+    updateStats();
+}
+
+function displayComplaints() {
+
+    const table = document.getElementById("complaintTable");
+
+    const list = complaints.filter(item =>
+        complaintFilter === "All" || complaintStatus(item) === complaintFilter
+    );
+
+    if (!list.length) {
+
+        table.innerHTML = `
+            <tr>
+                <td colspan="7">${complaints.length
+                    ? "No complaints with this status."
+                    : "No passenger complaints received yet."}</td>
+            </tr>
+        `;
+
+        return;
+    }
+
+    table.innerHTML = list.map(item => {
+
+        const status = complaintStatus(item);
+
+        const date = item.date
+            ? new Date(item.date).toLocaleDateString("en-IN")
+            : "";
+
+        return `
+            <tr>
+                <td>${escapeHTML(item.id)}</td>
+                <td>${escapeHTML(item.passengerName)}</td>
+                <td>${escapeHTML(item.category)}</td>
+                <td>${escapeHTML(item.description)}</td>
+                <td>${escapeHTML(date)}</td>
+
+                <td>
+                    <span class="status ${
+                        status === "Resolved" ? "resolved" :
+                        status === "In Progress" ? "review" : "received"
+                    }">
+                        ${escapeHTML(status)}
+                    </span>
+                </td>
+
+                <td>
+                    <select
+                        aria-label="Update complaint status"
+                        onchange="updateComplaintStatus('${escapeHTML(item.id)}', this.value)">
+
+                        <option value="Pending"
+                            ${status === "Pending" ? "selected" : ""}>
+                            Pending
+                        </option>
+
+                        <option value="In Progress"
+                            ${status === "In Progress" ? "selected" : ""}>
+                            In Progress
+                        </option>
+
+                        <option value="Resolved"
+                            ${status === "Resolved" ? "selected" : ""}>
+                            Resolved
+                        </option>
+
+                        <option value="Rejected"
+                            ${status === "Rejected" ? "selected" : ""}>
+                            Rejected
+                        </option>
+
+                    </select>
+                </td>
+            </tr>
+        `;
+    }).join("");
+}
+
+// Complaint status filter chips
+document.querySelectorAll("#complaintFilters .chip").forEach(chip => {
+    chip.addEventListener("click", () => {
+        complaintFilter = chip.dataset.filter;
+        document.querySelectorAll("#complaintFilters .chip")
+            .forEach(c => c.classList.toggle("active", c === chip));
+        displayComplaints();
+    });
+});
+
+// Update complaint status
+async function updateComplaintStatus(id, newStatus) {
+
+    try {
+
+        await apiRequest(`/complaints/${encodeURIComponent(id)}`, {
+            method: "PATCH",
+            body: JSON.stringify({
+                status: newStatus
+            })
+        });
+
+        await loadComplaints();
+
+        alert("Complaint status updated successfully!");
+
+    } catch (error) {
+
+        alert(error.message);
+
+        await loadComplaints();
+    }
+}
+
+/* =====================================
+   NAVIGATION
+===================================== */
+
+function goToUserDashboard() {
+    window.location.href = "index.html";
+}
+
+function adminLogout() {
+
+    if (confirm("Are you sure you want to leave the admin dashboard?")) {
+
+        try {
+            sessionStorage.removeItem("tp_session");
+            localStorage.removeItem("tp_session");
+        } catch (error) {}
+
+        window.location.href = "login.html";
+    }
+}
+
+/* =====================================
+   INITIALIZE ADMIN DASHBOARD
+===================================== */
+
+async function initializeAdmin() {
+
+    try {
+
+        await Promise.all([
+            loadBuses(),
+            loadAlerts(),
+            loadComplaints()
+        ]);
+
+        console.log("Admin dashboard connected to backend successfully.");
+
+    } catch (error) {
+
+        console.error("Dashboard loading error:", error);
+
+        document.getElementById("wBadge").textContent = "⚠️ Backend not connected";
+
+        alert(
+            "Could not load dashboard data. Please check whether the backend is running."
+        );
+    }
+}
+
+initializeAdmin();
+
+/* =====================================
+   NEW: DESIGN EXTRAS (front-end only)
+===================================== */
+
+(function () {
+
+    const $ = id => document.getElementById(id);
+    const user = window.currentUser || { name: "Administrator" };
+
+    // Welcome banner
+    const h = new Date().getHours();
+    const part = h < 12 ? "🌅 Good morning" : h < 17 ? "☀️ Good afternoon" : h < 21 ? "🌇 Good evening" : "🌙 Good night";
+    $("avatar").textContent = (user.name || "A").trim().charAt(0).toUpperCase();
+    $("wName").textContent = part + ", " + (user.name || "Administrator") + "!";
+    toast("👋 Welcome back, " + (user.name || "Administrator") + "!");
+
+    // Quick actions
+    document.querySelectorAll(".qbtn[data-target]").forEach(btn => {
+        btn.addEventListener("click", () => {
+            const el = $(btn.dataset.target);
+            if (!el) return;
+            (el.closest(".card") || el).scrollIntoView({ behavior: "smooth", block: "start" });
+            if (/INPUT|TEXTAREA|SELECT/.test(el.tagName)) {
+                setTimeout(() => el.focus({ preventScroll: true }), 500);
+            }
+        });
+    });
+
+    // Refresh data (reloads from the same backend)
+    $("refreshBtn").addEventListener("click", async () => {
+        try {
+            await Promise.all([loadBuses(), loadAlerts(), loadComplaints()]);
+            toast("🔄 Data refreshed");
+        } catch (error) {
+            alert("Could not refresh data. Please check whether the backend is running.");
+        }
+    });
+
+    // Rotating admin tips
+    const tips = [
+        "🕒 Update a delayed bus status as soon as you know, so passengers can plan.",
+        "📝 Move new complaints to In Progress quickly. It shows passengers you are working on it.",
+        "📢 Delete expired alerts so the passenger page stays clear.",
+        "🛣️ Use the search box to find a route before adding a duplicate schedule.",
+        "✅ Mark complaints Resolved only after the issue is fixed."
+    ];
+    let ti = new Date().getDate() % tips.length;
+    function showTip() {
+        const el = $("tipText");
+        el.style.opacity = 0;
+        setTimeout(() => {
+            el.textContent = tips[ti];
+            el.style.opacity = 1;
+            ti = (ti + 1) % tips.length;
+        }, 350);
+    }
+    showTip();
+    setInterval(showTip, 8000);
+
+    // Back to top
+    const topBtn = $("toTop");
+    window.addEventListener("scroll", () => {
+        topBtn.classList.toggle("show", window.scrollY > 400);
+    }, { passive: true });
+    topBtn.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+
+    // Scroll reveal
+    const items = document.querySelectorAll(".reveal");
+    if ("IntersectionObserver" in window) {
+        const io = new IntersectionObserver(entries => {
+            entries.forEach(e => {
+                if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+            });
+        }, { threshold: 0.08 });
+        items.forEach(el => io.observe(el));
+    } else {
+        items.forEach(el => el.classList.add("in"));
+    }
+
+})();
+</script>
+
+</body>
+</html>
