@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -934,43 +933,35 @@ $("signupForm").onsubmit = async event => {
 /* LOGIN */
 
 $("loginForm").onsubmit = async event => {
-
   event.preventDefault();
-
   clearMsg();
 
-  const email =
-    $("lEmail").value.trim().toLowerCase();
-
+  const email = $("lEmail").value.trim().toLowerCase();
   const password = $("lPass").value;
 
   const user = getUsers().find(
-    account => account.email === email
+    account => account.email.toLowerCase() === email
   );
 
   if (!user) {
-    return show(
-      "Incorrect email or password.",
-      "err"
-    );
+    return show("Incorrect email or password.", "err");
   }
 
   try {
-
-    const enteredHash =
-      await hashPw(password, user.salt);
+    const enteredHash = await hashPw(password, user.salt);
 
     if (enteredHash !== user.hash) {
-      return show(
-        "Incorrect email or password.",
-        "err"
-      );
+      return show("Incorrect email or password.", "err");
     }
 
-    const session = JSON.stringify({
+    const adminEmail = "pcasiyadh@gmail.com";
+    const role = email === adminEmail ? "admin" : "user";
+
+    const session = {
       name: user.name,
-      email: user.email
-    });
+      email: email,
+      role: role
+    };
 
     sessionStorage.removeItem("tp_session");
     localStorage.removeItem("tp_session");
@@ -979,42 +970,52 @@ $("loginForm").onsubmit = async event => {
       ? localStorage
       : sessionStorage;
 
-    storage.setItem("tp_session", session);
+    storage.setItem("tp_session", JSON.stringify(session));
 
-    show(
-      "Login successful! Opening dashboard...",
-      "ok"
-    );
+    show("Login successful! Opening dashboard...", "ok");
 
     setTimeout(() => {
-      window.location.href = "index.html";
+      window.location.replace(
+        role === "admin" ? "admin.html" : "index.html"
+      );
     }, 700);
 
-  } catch(error) {
-
-    show(
-      "Login failed. Please try again.",
-      "err"
-    );
-
+  } catch (error) {
+    console.error(error);
+    show("Login failed. Please try again.", "err");
   }
-
 };
 
 
 /* ALREADY LOGGED IN */
 
 try {
-
-  if (
+  const savedSession =
     sessionStorage.getItem("tp_session") ||
-    localStorage.getItem("tp_session")
-  ) {
-    window.location.replace("index.html");
-  }
+    localStorage.getItem("tp_session");
 
-} catch(error) {
-  console.error(error);
+  if (savedSession) {
+    const session = JSON.parse(savedSession);
+
+    if (session.email) {
+      const isAdmin =
+        session.email.toLowerCase() === "pcasiyadh@gmail.com";
+
+      session.role = isAdmin ? "admin" : "user";
+
+      const storage = sessionStorage.getItem("tp_session")
+        ? sessionStorage
+        : localStorage;
+
+      storage.setItem("tp_session", JSON.stringify(session));
+
+      window.location.replace(
+        isAdmin ? "admin.html" : "index.html"
+      );
+    }
+  }
+} catch (error) {
+  console.error("Session error:", error);
 }
 
 </script>
